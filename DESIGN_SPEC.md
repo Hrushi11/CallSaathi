@@ -1104,6 +1104,12 @@ HARD RULES
   the content it completes. It never floats in the middle of empty space.
 - Where a screen has a text cursor or an active input box, the active state leads the
   cursor — it marks the NEXT box to be filled, never the one just completed.
+- When a prompt lists frames or states to draw, produce EVERY one of them as its own frame.
+  Never merge two states into a single frame and never silently drop one, including the
+  disabled, empty and waiting states — those are the ones that get skipped and they are
+  the ones that break in production.
+- No screen is ever a dead end. Every state must leave at least one action available to
+  the user. If a state removes the primary action, something else must take its place.
 ```
 
 ---
@@ -1162,8 +1168,42 @@ FRAME 2 — Code
 - Below: Label, ink-muted, "Resend in 0:28" counting down, becoming an accent text
   button "Resend code" at zero.
 
-STATES TO DRAW: entering · wrong code (boxes get a 2dp danger border, Body danger below:
-"That code didn't work. Try again.") · expired · resend cooling down.
+PRODUCE EXACTLY SIX FRAMES, each in light and dark. Do not merge any two of them — each
+is a distinct moment with a distinct action available.
+
+1. Number — empty
+   Field holds only the "+91" prefix in ink-muted. "Send code" is DISABLED: surface-sunken
+   fill, ink-faint text, no accent anywhere on the screen.
+
+2. Number — filled
+   Ten digits entered. "Send code" is enabled and accent.
+
+3. Code — entering
+   Four digits in, boxes 1 to 4 in ink, box 5 carries the 2dp accent border.
+   Below: "Resend in 0:28" in Label ink-muted.
+
+4. Code — wrong
+   All six boxes keep their digits and take a 2dp danger border.
+   Body in danger beneath: "That code didn't work. Try again."
+   Below that: "Resend in 0:28" in Label ink-muted.
+
+5. Code — expired
+   Boxes are empty and quiet: surface-sunken fill, hairline border, no accent box.
+   An ATTENTION row, not a danger one — a 16dp attention triangle followed by Body in ink:
+   "This code has expired."
+   The user must always have a way out of this state, so a 56dp accent button is present
+   and active: "Resend code". There is no countdown on this frame.
+
+6. Code — resend cooling down
+   Boxes empty and quiet as above. No error text of any kind.
+   Label ink-muted: "Resend in 0:15"
+   No button — the countdown replaces it until it reaches zero.
+
+COLOUR DISCIPLINE ON THIS SCREEN
+danger is used for exactly one thing: a code that was typed and rejected (frame 4).
+An expired code is attention, because nothing went wrong and the fix is one tap.
+Never show an expiry message and a resend countdown at the same time — they contradict
+each other and leave the screen with no available action.
 
 EXCLUDE: a WhatsApp option, a "we'll never spam you" reassurance line, a keyboard mockup.
 ```
