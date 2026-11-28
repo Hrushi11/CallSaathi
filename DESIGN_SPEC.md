@@ -51,7 +51,7 @@ Four status roles plus one brand accent. The accent is indigo precisely so it ca
 | --- | --- | --- | --- |
 | `paper` | `#FBFBF9` | `#0E0F12` | App background |
 | `surface` | `#FFFFFF` | `#17181C` | Cards, sheets, rows |
-| `surface-sunken` | `#F2F2EE` | `#0A0B0D` | Input fields, audio scrubbers, empty wells |
+| `surface-sunken` | `#F2F2EE` | `#1C1D22` | Input fields, audio scrubbers, empty wells |
 | `ink` | `#141416` | `#F3F3F1` | Primary text |
 | `ink-muted` | `#5B5D63` | `#A2A5AD` | Secondary text, timestamps |
 | `ink-faint` | `#8A8D94` | `#71747C` | Placeholders, disabled |
@@ -71,6 +71,8 @@ Rules:
 - Every pairing in the table meets 4.5:1 for body text and 3:1 for UI elements, in both themes.
 - `danger` appears only for scam and destructive actions. A declined sales call is **not** red — it is `ink-muted`. Overusing red is the fastest way to make the scam alert invisible.
 - No gradients, no coloured surfaces behind large areas. Washes are used for badges and single rows only.
+- **"Sunken" inverts in dark mode.** In light, `surface-sunken` is darker than `paper` and a field reads as inset on fill alone. In dark it is *lighter* than both `paper` and `surface`, because a darker-than-background fill disappears on OLED and leaves the field with no edge. Every sunken element in dark mode therefore carries a 1dp `hairline` border; in light mode the border is optional.
+- `paper` is warm, not neutral grey, in both themes. `#FBFBF9` is not `#F5F5F5`, and `#0E0F12` is not black. The warmth is most of the visual direction — losing it loses the product's character.
 
 ### Type
 
@@ -1029,7 +1031,12 @@ answers a person's phone when they can't. The app is opened for about forty seco
 day. It is a state surface with a microphone, not a feature app.
 
 FRAME
-Android, mobile first, 390 x 844 dp. Status bar 24dp, gesture bar 16dp. Respect safe areas.
+Android, mobile first, EXACTLY 390 x 844 dp per frame. Do not narrow the frame to fit more
+of them side by side — render at 390dp and scale the whole image down if you need a grid.
+A narrower frame silently breaks the type scale: "What's your number?" must fit on ONE line
+at Title size, and if it wraps, the frame is too narrow.
+Status bar 24dp, gesture bar 16dp. Respect safe areas. Status bar time reads 10:30 on every
+screen, in every frame, so a set of screens can sit together in one deck.
 Produce every screen in BOTH light and dark themes.
 
 VISUAL DIRECTION
@@ -1038,9 +1045,16 @@ elevation except bottom sheets. Low density: large type, generous spacing, one i
 screen. Calm, not urgent. No illustrations, no mascots, no gradients, no glassmorphism.
 
 COLOUR TOKENS — light / dark
+Use these hex values EXACTLY. Do not substitute a near neighbour, do not round to a
+standard palette, do not replace #FBFBF9 with #F5F5F5 or #0E0F12 with pure black. The
+paper tones are deliberately warm and that warmth is most of the visual direction.
 paper            #FBFBF9 / #0E0F12   app background
 surface          #FFFFFF / #17181C   cards, sheets, rows
-surface-sunken   #F2F2EE / #0A0B0D   fields, players, wells
+surface-sunken   #F2F2EE / #1C1D22   fields, players, wells
+                 NOTE: sunken is DARKER than paper in light mode and LIGHTER than both
+                 paper and surface in dark mode, because a darker-than-background fill
+                 vanishes on OLED. In dark mode every sunken element also takes a 1dp
+                 hairline border.
 ink              #141416 / #F3F3F1   primary text
 ink-muted        #5B5D63 / #A2A5AD   secondary text, timestamps
 ink-faint        #8A8D94 / #71747C   placeholders, disabled
@@ -1084,6 +1098,12 @@ HARD RULES
 - No decorative animation. Motion only confirms an action or shows a state change.
 - Layouts must survive 200% font scale: single column, wrapping, no truncation.
 - Copy is final. Use the exact strings given. Do not rewrite, shorten or add exclamation marks.
+- Radii are exact: 8dp on controls (buttons, fields, chips-with-corners), 16dp on cards and
+  sheets. 12dp is not a substitute for either. Pills and chips are fully rounded.
+- A primary button is either pinned to the bottom with 20dp padding, or sits directly under
+  the content it completes. It never floats in the middle of empty space.
+- Where a screen has a text cursor or an active input box, the active state leads the
+  cursor — it marks the NEXT box to be filled, never the one just completed.
 ```
 
 ---
@@ -1123,18 +1143,22 @@ Two frames: number entry, then code entry.
 
 FRAME 1 — Number
 - Back chevron, 48dp target, top left.
-- Title, ink: "What's your number?"
+- Title, ink, ON ONE LINE: "What's your number?"
 - Body, ink-muted: "I'll answer calls to this number when you can't."
-- 24dp gap. A single field on surface-sunken, 56dp, radius 8dp: fixed "+91" prefix in
-  ink-muted, then a 10-digit input in Title size, tabular figures.
-- Primary button, 56dp, accent: "Send code". Disabled (surface-sunken fill, ink-faint
-  text) until 10 digits are entered.
+- 24dp gap. A single field on surface-sunken, 56dp, radius 8dp, with a 1dp hairline border
+  in dark mode: fixed "+91" prefix in ink-muted, then a 10-digit input in Title size,
+  tabular figures.
+- Primary button, 56dp, accent: "Send code", PINNED TO THE BOTTOM with 20dp padding — not
+  floating below the field. Disabled (surface-sunken fill, ink-faint text) until 10 digits
+  are entered.
 
 FRAME 2 — Code
 - Title: "Enter the code"
 - Body, ink-muted: "Sent to +91 98765 43210 · change"  (the word "change" in accent)
 - Six separate 48 x 56dp boxes, surface-sunken, 8dp radius, 8dp gaps, Title size,
-  auto-advancing. The active box has a 2dp accent border.
+  auto-advancing, each with a 1dp hairline border in dark mode.
+  The 2dp accent border marks the NEXT EMPTY box, never the one just filled. With four
+  digits entered, boxes 1 to 4 hold digits in ink and box 5 carries the accent border.
 - Below: Label, ink-muted, "Resend in 0:28" counting down, becoming an accent text
   button "Resend code" at zero.
 
