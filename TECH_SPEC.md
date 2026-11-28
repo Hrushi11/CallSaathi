@@ -2,7 +2,9 @@
 
 28 November 2026 · Neevesh Jain
 
-A standalone engineering document. It carries its own product context, so it can be read without the others, and traces to them where detail lives elsewhere: [PRODUCT_SPEC.md](./PRODUCT_SPEC.md) for requirements, [UX_SPEC.md](./UX_SPEC.md) for the 229 user stories, [DESIGN_SPEC.md](./DESIGN_SPEC.md) for the interface.
+A standalone engineering document. It carries its own product context, so it can be read without the others, and traces to them where detail lives elsewhere: [PRODUCT_SPEC.md](./PRODUCT_SPEC.md) for requirements, [UX_SPEC.md](./UX_SPEC.md) for the 229 user stories, [DESIGN_SPEC.md](./DESIGN_SPEC.md) for the interface, and [ADR.md](./ADR.md) for why the load-bearing decisions were made and what would reopen them.
+
+> **New to the system?** [ADR-001](./ADR.md#adr-001--call-ingress-via-operator-forwarding-to-a-per-user-number) explains in plain language how a call actually reaches the agent, and why the on-device alternative was rejected. Read it before §7.
 
 ## 1 · Summary
 
