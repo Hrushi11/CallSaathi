@@ -1,6 +1,7 @@
 import {act, fireEvent, screen, waitFor} from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import React from 'react';
+import {Sim} from '../src/api/types';
 import {localDigits} from '../src/screens/onboarding/VerifyStep';
 import {createMockClient} from '../src/api/mock';
 import {createMockOnboarding} from '../src/api/mockOnboarding';
@@ -285,7 +286,11 @@ describe('PermissionStep (P-05, P-06)', () => {
 describe('SimStep (P-07)', () => {
   it('badges the SIM that is not chosen as not protected', async () => {
     const onNext = jest.fn();
-    const sims = await client().onboarding.getSims();
+    // The screen itself still works, for when a phone's SIMs can be read.
+    const sims: Sim[] = [
+      {slot: 1, operator: 'Jio', last4: '4471'},
+      {slot: 2, operator: 'Airtel', last4: '8832'},
+    ];
     await renderScreen(
       <SimStep sims={sims} onBack={jest.fn()} onNext={onNext} />,
       client(),
@@ -447,8 +452,9 @@ describe('OnboardingFlow, end to end', () => {
       await fireEvent.press(screen.getByTestId('perm-allow'));
     }
 
-    await fireEvent.press(await screen.findByTestId('sim-1'));
-    await fireEvent.press(screen.getByTestId('sim-next'));
+    // No "Which number should I protect?": the number came from the
+    // verify step, and the app cannot read the phone's SIMs.
+    expect(screen.queryByTestId('step-sim')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('fwd-turn-on'));
     await fireEvent.press(await screen.findByTestId('fwd-test'));
