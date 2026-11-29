@@ -26,6 +26,22 @@ type Props = {
  * that was typed and rejected. An expired code is attention, and it always
  * comes with a way out.
  */
+/**
+ * The ten digits of an Indian mobile number, however it was typed or
+ * filled in: "+91 98765 43210", "09876543210" and "9876543210" all give
+ * "9876543210".
+ */
+export function localDigits(text: string): string {
+  const digits = text.replace(/\D/g, '');
+  if (digits.length > 10 && digits.startsWith('91')) {
+    return digits.slice(2, 12);
+  }
+  if (digits.length > 10 && digits.startsWith('0')) {
+    return digits.slice(1, 11);
+  }
+  return digits.slice(0, 10);
+}
+
 export function VerifyStep({onBack, onVerified}: Props) {
   const {colors, scheme} = useTheme();
   const api = useApi();
@@ -114,10 +130,14 @@ export function VerifyStep({onBack, onVerified}: Props) {
             testID="number-input"
             accessibilityLabel={s.label}
             value={digits}
-            onChangeText={t => setDigits(t.replace(/\D/g, '').slice(0, 10))}
+            onChangeText={t => setDigits(localDigits(t))}
             keyboardType="number-pad"
+            // The phone offers the user's own number above the keyboard.
+            // It arrives as "+91 98765 43210", so there is no length cap
+            // here: localDigits keeps the ten digits that matter.
+            textContentType="telephoneNumber"
+            autoComplete="tel"
             autoFocus
-            maxLength={10}
             style={[
               styles.numberInput,
               {color: colors.ink, fontFamily: fontFamily('latin', '400')},

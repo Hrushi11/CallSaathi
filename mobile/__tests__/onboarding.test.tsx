@@ -1,6 +1,7 @@
 import {act, fireEvent, screen, waitFor} from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import React from 'react';
+import {localDigits} from '../src/screens/onboarding/VerifyStep';
 import {createMockClient} from '../src/api/mock';
 import {createMockOnboarding} from '../src/api/mockOnboarding';
 import {ApiClient, OnboardingApi} from '../src/api/types';
@@ -502,5 +503,15 @@ describe('OnboardingFlow, end to end', () => {
     await fireEvent.press(await screen.findByTestId('perm-allow'));
     expect(await screen.findByText('Turning on call forwarding')).toBeTruthy();
     expect(screen.getByText(/On Airtel/)).toBeTruthy();
+  });
+});
+
+describe('the number field', () => {
+  it('keeps the ten digits however the number is typed or filled in', () => {
+    expect(localDigits('+91 98765 43210')).toBe('9876543210');
+    expect(localDigits('09876543210')).toBe('9876543210');
+    expect(localDigits('98765-43210')).toBe('9876543210');
+    expect(localDigits('919876')).toBe('919876');
+    expect(localDigits('98765432109999')).toBe('9876543210');
   });
 });
