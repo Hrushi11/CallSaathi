@@ -45,9 +45,8 @@ type API struct {
 	Interpreter ai.Interpreter
 	Guard       ai.Guard
 
-	voice  voiceState
-	guard  guardState
-	speech speechCache
+	voice voiceState
+	guard guardState
 }
 
 // Mount adds every route to the mux.

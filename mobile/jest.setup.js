@@ -19,7 +19,6 @@ jest.mock('expo-audio', () => {
   };
   return {
     __mockPlayer: mockPlayer,
-    setAudioModeAsync: jest.fn(async () => {}),
     useAudioPlayer: () => mockPlayer,
     useAudioPlayerStatus: () => ({playing: false, currentTime: 0, duration: 0}),
   };
