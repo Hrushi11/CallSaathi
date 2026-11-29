@@ -38,6 +38,56 @@ export function formatDuration(totalSeconds: number): string {
   return `${Math.floor(s / 60)}:${sec < 10 ? '0' : ''}${sec}`;
 }
 
+const WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+function startOfDay(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/** "Today", "Yesterday", a weekday within the last week, else "12 March". */
+export function formatDay(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
+  if (days === 0) {
+    return 'Today';
+  }
+  if (days === 1) {
+    return 'Yesterday';
+  }
+  if (days === -1) {
+    return 'Tomorrow';
+  }
+  if (days > 1 && days < 7) {
+    return WEEKDAYS[d.getDay()];
+  }
+  return formatDayMonth(iso);
+}
+
+/** "Today, 7:00 pm", "Tuesday, 2:30 pm". */
+export function formatDayTime(iso: string, now: Date = new Date()): string {
+  return `${formatDay(iso, now)}, ${formatTime(iso)}`;
+}
+
+/** Indian mobile numbers as "+91 98765 43210"; anything else unchanged. */
+export function formatNumber(e164: string): string {
+  const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
+  return m ? `+91 ${m[1]} ${m[2]}` : e164;
+}
+
+/** Masked for lists: "+91 98••• 4471" (DESIGN_SPEC US-LNG-4). */
+export function maskNumber(e164: string): string {
+  const m = /^\+91(\d{2})\d{4}(\d{4})$/.exec(e164);
+  return m ? `+91 ${m[1]}••• ${m[2]}` : e164;
+}
+
 /** WCAG relative-luminance contrast ratio between two #RRGGBB colours. */
 export function contrastRatio(a: string, b: string): number {
   const lum = (hex: string) => {

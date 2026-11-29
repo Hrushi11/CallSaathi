@@ -31,7 +31,7 @@ export function RepairCard({title, body, actionLabel, onAction}: Props) {
         },
       ]}>
       <View style={styles.head}>
-        <Icon name="alert" color="attention" knockout="surface" />
+        <Icon name="alert" color="attention" />
         <Text variant="headline" style={styles.title}>
           {title}
         </Text>

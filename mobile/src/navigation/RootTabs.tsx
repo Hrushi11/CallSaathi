@@ -5,6 +5,7 @@ import {Icon, IconName} from '../components/Icon';
 import {HomeScreen} from '../screens/home/HomeScreen';
 import {NotBuilt} from '../screens/NotBuilt';
 import {strings} from '../strings';
+import {CallsStack} from './CallsStack';
 import {useTheme} from '../theme/ThemeProvider';
 
 export type RootTabParams = {
@@ -23,7 +24,6 @@ const icons: Record<keyof RootTabParams, IconName> = {
   You: 'person',
 };
 
-const CallsTab = () => <NotBuilt name={strings.tabs.calls} />;
 const RulesTab = () => <NotBuilt name={strings.tabs.rules} />;
 const YouTab = () => <NotBuilt name={strings.tabs.you} />;
 const HomeTab = () => <HomeScreen />;
@@ -48,7 +48,11 @@ export function RootTabs({onHomeLongPress}: {onHomeLongPress?: () => void}) {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.inkMuted,
         tabBarAllowFontScaling: true,
-        tabBarLabelStyle: {fontSize: 13, lineHeight: 18, fontWeight: '500'},
+        tabBarLabelStyle: {
+          fontSize: 13,
+          lineHeight: 18,
+          fontFamily: 'Inter_500Medium',
+        },
         tabBarStyle: {
           height: 56 + insets.bottom,
           backgroundColor: colors.surface,
@@ -68,7 +72,7 @@ export function RootTabs({onHomeLongPress}: {onHomeLongPress?: () => void}) {
       />
       <Tab.Screen
         name="Calls"
-        component={CallsTab}
+        component={CallsStack}
         options={{tabBarLabel: strings.tabs.calls}}
       />
       <Tab.Screen

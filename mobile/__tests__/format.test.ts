@@ -1,5 +1,9 @@
 import {
   contrastRatio,
+  formatDay,
+  formatDayTime,
+  formatNumber,
+  maskNumber,
   formatDayMonth,
   formatDuration,
   formatTime,
@@ -28,5 +32,30 @@ describe('format', () => {
   it('computes contrast ratios', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 0);
     expect(contrastRatio('#FFFFFF', '#FFFFFF')).toBe(1);
+  });
+
+  it('names days relative to now', () => {
+    const now = new Date(2026, 2, 10, 15, 0);
+    expect(formatDay(new Date(2026, 2, 10, 9, 0).toISOString(), now)).toBe(
+      'Today',
+    );
+    expect(formatDay(new Date(2026, 2, 9, 23, 0).toISOString(), now)).toBe(
+      'Yesterday',
+    );
+    expect(formatDay(new Date(2026, 2, 6, 9, 0).toISOString(), now)).toBe(
+      'Friday',
+    );
+    expect(formatDay(new Date(2026, 1, 12, 9, 0).toISOString(), now)).toBe(
+      '12 February',
+    );
+    expect(formatDayTime(new Date(2026, 2, 10, 19, 0).toISOString(), now)).toBe(
+      'Today, 7:00 pm',
+    );
+  });
+
+  it('formats and masks Indian mobile numbers', () => {
+    expect(formatNumber('+919876543210')).toBe('+91 98765 43210');
+    expect(maskNumber('+919812344471')).toBe('+91 98••• 4471');
+    expect(formatNumber('+14155550123')).toBe('+14155550123');
   });
 });

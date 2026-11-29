@@ -73,12 +73,7 @@ export function StateLine({kind, text, onPress}: Props) {
         },
       ]}>
       {attention ? (
-        <Icon
-          name="alert"
-          size={20}
-          color="attention"
-          knockout="attentionWash"
-        />
+        <Icon name="alert" size={20} color="attention" />
       ) : (
         <Animated.View style={[styles.dotBox, {opacity: pulse}]}>
           <Icon name="dot" size={8} color="ok" />

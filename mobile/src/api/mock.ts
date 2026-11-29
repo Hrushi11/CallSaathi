@@ -1,6 +1,18 @@
-import {ApiClient, Digest, HomeData} from './types';
+import {maskNumber} from '../lib/format';
+import {demoCalls, manyCalls} from './mockCalls';
+import {
+  ApiClient,
+  CallDetail,
+  Digest,
+  HomeData,
+  Outcome,
+  RuleReceipt,
+} from './types';
 
-/** One fixture per Home state in DESIGN_SPEC P-14 to P-17. */
+/**
+ * One fixture per state in DESIGN_SPEC P-14 to P-17 (Home) and P-20, P-21
+ * (Calls: `manyCalls` shows search, `quietToday` has history but nothing today).
+ */
 export const scenarios = [
   'healthy',
   'firstRun',
@@ -9,6 +21,8 @@ export const scenarios = [
   'offline',
   'outage',
   'loadError',
+  'manyCalls',
+  'quietToday',
 ] as const;
 export type Scenario = (typeof scenarios)[number];
 
@@ -51,8 +65,10 @@ function digests(): Digest[] {
 function homeFor(scenario: Scenario): HomeData {
   switch (scenario) {
     case 'healthy':
+    case 'manyCalls':
       return {status: {kind: 'answering'}, offline: false, digests: digests()};
     case 'firstRun':
+    case 'quietToday':
       return {status: {kind: 'answering'}, offline: false, digests: []};
     case 'brokenForwarding':
       return {
@@ -82,6 +98,47 @@ function homeFor(scenario: Scenario): HomeData {
   }
 }
 
+function callsFor(scenario: Scenario): CallDetail[] {
+  switch (scenario) {
+    case 'firstRun':
+      return [];
+    case 'manyCalls':
+      return manyCalls();
+    case 'quietToday': {
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      return demoCalls().filter(c => new Date(c.at) < startOfToday);
+    }
+    case 'loadError':
+      throw new Error('mock: load failed');
+    default:
+      return demoCalls();
+  }
+}
+
+function nameFor(call: CallDetail): string {
+  if (call.callerName) {
+    return call.callerName.split(' ')[0];
+  }
+  return call.callerNumber ? maskNumber(call.callerNumber) : 'this number';
+}
+
+function sentenceFor(outcome: Outcome, call: CallDetail): string {
+  const who = nameFor(call);
+  switch (outcome) {
+    case 'put_through':
+      return `${who} will ring your phone from now on`;
+    case 'message':
+      return `I’ll take a message from ${who} from now on`;
+    case 'callback':
+      return `I’ll offer ${who} a callback time from now on`;
+    case 'declined':
+      return `I’ll decline ${who} from now on`;
+    case 'scam':
+      return `I’ll end calls from ${who}`;
+  }
+}
+
 /**
  * In-memory client for UI-first development and tests.
  * `delayMs` defaults to 300 so the skeleton never flashes (state catalogue).
@@ -91,10 +148,23 @@ export function createMockClient(
   delayMs = 300,
 ): ApiClient {
   const played = new Set<string>();
+  const deleted = new Set<string>();
+  let nextRule = 1;
   const wait = () =>
     delayMs > 0
       ? new Promise<void>(resolve => setTimeout(resolve, delayMs))
       : Promise.resolve();
+  const find = (id: string): CallDetail => {
+    const call = callsFor(scenario).find(c => c.id === id);
+    if (!call || deleted.has(id)) {
+      throw new Error(`mock: no call ${id}`);
+    }
+    return call;
+  };
+  const receipt = (sentence: string): RuleReceipt => ({
+    ruleId: `r${nextRule++}`,
+    sentence,
+  });
   return {
     async getHome() {
       await wait();
@@ -108,6 +178,33 @@ export function createMockClient(
     },
     async markDigestPlayed(id) {
       played.add(id);
+    },
+    async getCalls() {
+      await wait();
+      return callsFor(scenario)
+        .filter(c => !deleted.has(c.id))
+        .sort((a, b) => b.at.localeCompare(a.at));
+    },
+    async getCall(id) {
+      await wait();
+      return find(id);
+    },
+    async submitCorrection(callId, outcome) {
+      return receipt(sentenceFor(outcome, find(callId)));
+    },
+    async markGenuine(callId) {
+      return receipt(`I’ll allow ${nameFor(find(callId))} from now on`);
+    },
+    async blockCaller(callId) {
+      return receipt(`I’ll decline calls from ${nameFor(find(callId))}`);
+    },
+    async unblockCaller() {},
+    async undoRule() {},
+    async deleteCall(callId) {
+      deleted.add(callId);
+    },
+    async restoreCall(callId) {
+      deleted.delete(callId);
     },
   };
 }

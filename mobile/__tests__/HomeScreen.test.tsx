@@ -43,8 +43,8 @@ describe('HomeScreen', () => {
       release = resolve;
     });
     const client: ApiClient = {
+      ...good,
       getHome: () => gate.then(() => good.getHome()),
-      markDigestPlayed: good.markDigestPlayed,
     };
     await show('healthy', {client});
     expect(screen.getByTestId('skeleton')).toBeTruthy();
@@ -157,8 +157,8 @@ describe('HomeScreen', () => {
     let fail = true;
     const good = createMockClient('healthy', 0);
     const client: ApiClient = {
+      ...good,
       getHome: () => (fail ? Promise.reject(new Error('x')) : good.getHome()),
-      markDigestPlayed: good.markDigestPlayed,
     };
     await show('healthy', {client});
     expect(await screen.findByText('I couldn’t load this.')).toBeTruthy();

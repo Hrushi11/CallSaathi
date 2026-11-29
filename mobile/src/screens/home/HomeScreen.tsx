@@ -10,6 +10,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {HomeData, ServiceStatus} from '../../api/types';
 import {Button} from '../../components/Button';
 import {DigestCard} from '../../components/DigestCard';
+import {ErrorCard} from '../../components/ErrorCard';
 import {Icon} from '../../components/Icon';
 import {MicButton} from '../../components/MicButton';
 import {RepairCard} from '../../components/RepairCard';
@@ -95,22 +96,11 @@ export function HomeScreen({
       <View style={root}>
         <StateLine kind="checking" text={strings.stateLine.checking} />
         <View style={[pad, styles.top]}>
-          <View
+          <ErrorCard
             testID="home-error"
-            style={[
-              styles.errorCard,
-              {
-                padding: metrics.cardPadding,
-                borderRadius: metrics.radiusCard,
-                borderColor: colors.attention,
-                backgroundColor: colors.surface,
-              },
-            ]}>
-            <Text variant="bodyLarge">{strings.home.loadError}</Text>
-            <View style={styles.errorAction}>
-              <Button label={strings.home.retry} onPress={reload} />
-            </View>
-          </View>
+            message={strings.home.loadError}
+            onRetry={reload}
+          />
         </View>
       </View>
     );
@@ -256,6 +246,4 @@ const styles = StyleSheet.create({
   chevronOpen: {transform: [{rotate: '90deg'}]},
   empty: {flex: 1, justifyContent: 'center', paddingVertical: 48},
   micBlock: {alignItems: 'center', paddingTop: 24, paddingBottom: 16},
-  errorCard: {borderWidth: 1},
-  errorAction: {marginTop: 16},
 });

@@ -7,7 +7,7 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 ## Ground rules
 
 - **Specs decide.** PRODUCT_SPEC, TECH_SPEC, UX_SPEC, DESIGN_SPEC and ADR are the source of truth. Copy on screens is verbatim from DESIGN_SPEC.
-- **Text beats render.** Where a PNG in `designs/` disagrees with the DESIGN_SPEC prompt it was generated from, the prompt wins. The PNGs are the visual reference for spacing and feel.
+- **Text beats render** (confirmed 29 Nov). Where a PNG in `designs/` disagrees with the DESIGN_SPEC prompt it was generated from, the prompt wins. The PNGs are the visual reference for spacing and feel.
 - **Expo for the UI.** The app is an Expo SDK 58 project, checked on a real phone through Expo Go (ADR-009). Native Android code waits for an Expo development build.
 - **UI runs on mock data.** Screens read through `mobile/src/api/types.ts`. `mock.ts` serves fixtures now; a REST client replaces it in part B-6 with no screen changes.
 - **Every screen draws its states:** loading, empty, error, offline and degraded where they apply, in light and dark.
@@ -18,8 +18,9 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | Part | Scope | Status |
 | --- | --- | --- |
 | UI-1 | App scaffold, theme, tab shell, Home | **Built** |
-| UI-2 | Calls | Next |
-| UI-3 to UI-9 | Remaining screens | Planned |
+| UI-2 | Calls: list, detail, correction sheet, undo bar | **Built** |
+| UI-3 | Rules, You hub, People, Blocked, What Saathi knows | Next |
+| UI-4 to UI-10 | Remaining screens | Planned |
 | B-0 to B-6 | Backend | Planned |
 
 ## Part A · React Native UI
@@ -45,15 +46,22 @@ Files each part touches: `mobile/src/screens/<group>/`, new shared pieces in `mo
 
 ### What UI-first leaves as stubs
 
-These need native code or a backend and are wired in the part named:
+These need native code, a backend or a later part, and are wired in the part named:
 
 | Stub | Wired in |
 | --- | --- |
-| Audio playback (digests, recordings) | Needs a playback library; your approval, then UI-2 |
+| Real recordings. The mock plays one short sample tone for every call | B-6 |
+| Digest audio on Home | B-6 |
+| "Reply" and "Remind me" on a call | UI-4 (voice), UI-6 (reminders) |
 | Microphone capture and live transcript | AI part |
 | Permission dialogs, screening role, forwarding codes, test call | Kotlin modules in an Expo development build, after B-6 |
+| Sanchar Saathi report: opens the portal, details are not sent to it | Open question in TECH_SPEC §27 |
 | Payment sheet | Out of prototype scope |
 | Real data | B-6 |
+
+### Copy written here because the specs give none
+
+Review these in `mobile/src/strings.ts`: the "This was real" confirmation sheet (`genuine`), the report hand-off sheet (`report`), "Callback offered", "No calls match that.", and the generic failure line.
 
 ## Part B · Backend
 
@@ -76,8 +84,7 @@ A real spoken conversation needs Hrushikesh's implementations behind the B-4 int
 
 | # | Decision | Needed by |
 | --- | --- | --- |
-| 1 | Approve `react-native-svg` for icons. Icons are currently drawn from plain Views in one file, `mobile/src/components/Icon.tsx`, and look rough | UI-2 |
-| 2 | Approve an audio-playback library | UI-2 |
-| 3 | Bundle the Inter and Noto Sans font files. The app uses the system font until then | UI-2 |
-| 4 | Confirm "text beats render" above. Several PNGs (P-15, P-16, P-17) show a "CallSaathi" title and a call-statistics card that the DESIGN_SPEC prompts explicitly exclude | UI-2 |
-| 5 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
+| 1 | "This was wrong" lives in the call detail menu, not on every card. P-20 allows two text actions per card, and US-REC-9 asks for it on every card. Which wins? | UI-3 |
+| 2 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
+
+Settled on 29 Nov: `react-native-svg` for icons, `expo-audio` for playback, Inter and Noto Sans bundled, text beats render.

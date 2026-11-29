@@ -19,7 +19,7 @@ export function Strip({text}: {text: string}) {
           borderBottomColor: colors.hairline,
         },
       ]}>
-      <Icon name="alert" size={16} color="attention" knockout="attentionWash" />
+      <Icon name="alert" size={16} color="attention" />
       <Text variant="body" style={styles.text}>
         {text}
       </Text>

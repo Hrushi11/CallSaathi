@@ -15,7 +15,7 @@ This repository is a single-user prototype. Start with these documents:
 
 ## What is built
 
-- **Mobile app shell and Home** (`mobile/`): design tokens in light and dark, the four-tab shell, and Home in all its states. It runs on mock data. Calls, Rules and You are placeholders.
+- **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, and Calls (list, call detail, correction sheet). It runs on mock data. Rules and You are placeholders.
 - **Backend:** not started.
 
 ## Mobile app
@@ -35,7 +35,7 @@ To run it on a phone:
 3. Run `make mobile-start`, then scan the QR code: with the Camera app on iPhone, or from inside Expo Go on Android.
 4. If the phone cannot reach the computer, run `cd mobile && npx expo start --tunnel` instead.
 
-In a development build, **long-press the Home tab** to step through the Home states: healthy, first run, broken forwarding, payment lapse, offline, outage, load error.
+In a development build, **long-press the Home tab** to step through the demo states: healthy, first run, broken forwarding, payment lapse, offline, outage, load error, many calls (shows search), quiet today. The state applies to every tab.
 
 Expo Go cannot run the app's own native Android code (call screening, forwarding, notification channels). Those parts will need an Expo development build on an Android device; see ADR-009.
 

@@ -62,9 +62,10 @@ export function Button({
           : null,
       ]}>
       <Text
-        variant={isText ? 'label' : 'bodyLarge'}
+        variant={isText ? 'body' : 'bodyLarge'}
+        weight={isText ? '500' : '600'}
         color={fg}
-        style={isText ? styles.textLabel : styles.blockLabel}>
+        align="center">
         {label}
       </Text>
     </Pressable>
@@ -75,6 +76,4 @@ const styles = StyleSheet.create({
   base: {alignItems: 'center', justifyContent: 'center'},
   block: {alignSelf: 'stretch', paddingHorizontal: 16, paddingVertical: 8},
   text: {alignSelf: 'center', paddingHorizontal: 12},
-  blockLabel: {fontWeight: '600', textAlign: 'center'},
-  textLabel: {fontSize: 15, lineHeight: 22, textAlign: 'center'},
 });

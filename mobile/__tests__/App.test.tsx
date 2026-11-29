@@ -21,6 +21,8 @@ describe('App shell', () => {
     await render(<App client={createMockClient('healthy', 0)} />);
     await screen.findByText('Answering your calls');
     await fireEvent.press(screen.getAllByText('Calls')[0]);
-    expect(await screen.findByText('Calls is not built yet.')).toBeTruthy();
+    expect(await screen.findByText('Rahul Mehta')).toBeTruthy();
+    await fireEvent.press(screen.getAllByText('Rules')[0]);
+    expect(await screen.findByText('Rules is not built yet.')).toBeTruthy();
   });
 });

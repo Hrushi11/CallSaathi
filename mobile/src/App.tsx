@@ -4,9 +4,13 @@ import {
   NavigationContainer,
 } from '@react-navigation/native';
 import {StatusBar} from 'expo-status-bar';
+import {useFonts} from 'expo-font';
 import React, {useCallback, useMemo, useState} from 'react';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {ApiProvider} from './api/ApiProvider';
+import {AudioProvider} from './components/AudioProvider';
+import {UndoProvider} from './components/UndoBar';
+import {fontAssets} from './theme/fonts';
 import {Scenario, createMockClient, scenarios} from './api/mock';
 import {ApiClient} from './api/types';
 import {RootTabs} from './navigation/RootTabs';
@@ -31,7 +35,9 @@ function Shell({onHomeLongPress}: {onHomeLongPress?: () => void}) {
   return (
     <NavigationContainer theme={navTheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <RootTabs onHomeLongPress={onHomeLongPress} />
+      <UndoProvider bottomOffset={56}>
+        <RootTabs onHomeLongPress={onHomeLongPress} />
+      </UndoProvider>
     </NavigationContainer>
   );
 }
@@ -42,6 +48,7 @@ type Props = {
 };
 
 export default function App({client}: Props) {
+  const [fontsReady] = useFonts(fontAssets);
   const [scenario, setScenario] = useState<Scenario>('healthy');
 
   // Development only: long-press the Home tab to step through the Home
@@ -60,11 +67,17 @@ export default function App({client}: Props) {
     [client, scenario],
   );
 
+  if (!fontsReady) {
+    return null;
+  }
+
   return (
     <SafeAreaProvider>
       <ThemeProvider>
         <ApiProvider client={api}>
-          <Shell onHomeLongPress={onHomeLongPress} />
+          <AudioProvider>
+            <Shell onHomeLongPress={onHomeLongPress} />
+          </AudioProvider>
         </ApiProvider>
       </ThemeProvider>
     </SafeAreaProvider>
