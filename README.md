@@ -16,9 +16,9 @@ This repository is a single-user prototype. Start with these documents:
 
 ## What is built
 
-- **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, the You tab with People, Blocked numbers and What Saathi knows, the voice overlay, Do Not Disturb, the guardian card, the put-through screen, setup (onboarding), Tasks, bookings and Reminders, Family (the guardian's side), Senior mode, and Settings. Of the designed surfaces, only the Android quick-settings tile and home-screen widget are not built. It runs on mock data; the other You destinations are placeholders.
+- **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, the You tab with People, Blocked numbers and What Saathi knows, the voice overlay, Do Not Disturb, the guardian card, the put-through screen, setup (onboarding), Tasks, bookings and Reminders, Family (the guardian's side), Senior mode, and Settings. Of the designed surfaces, only the Android quick-settings tile and home-screen widget are not built. With `mobile/.env` set it runs on the real backend for Home, Calls (with recordings), Rules, People, Blocked numbers, Do Not Disturb, Settings, export and account deletion; everything else still shows demo or empty data.
 - **Backend** (repo root, Go): the store, the rules engine that decides every call's outcome, a REST API for the app, and an internal API for the voice agent.
-- **Voice agent** (`backend/`, Python): answers calls from Exotel using OpenAI's Realtime API, asks the Go server what to do with each call, and saves the transcript and the outcome.
+- **Voice agent** (`backend/`, Python): answers calls from Exotel using OpenAI's Realtime API, asks the Go server what to do with each call, and saves the transcript, the recording and the outcome.
 - **Wired together:** a call to 020 4856 5367 is answered by the agent and shows up in the app's Home, Calls and Rules. A correction made in the app changes how the next call from that number is handled.
 
 ## Running the whole thing
@@ -34,7 +34,12 @@ make mobile-start   # 4. the app; scan the QR code with your phone
 
 Then, each time the tunnel address changes, put `wss://<tunnel-host>/ws` in the Exotel Voicebot applet.
 
-Setup's call-forwarding screens are real when the app is on live data: pick `onboardingResume` from the demo list to go straight to them. They show one code per condition to dial by hand, then wait for you to call your own number from another phone.
+Setup's call-forwarding screens are real when the app is on live data: long-press the Home tab and pick `liveSetup` to go straight to them. They show one code per condition to dial by hand, then wait for you to call your own number from another phone. A fresh account (first run, or after "Delete my account") opens in setup by itself.
+
+Two things are off until you switch them on in `.env`, because each needs a change in the Exotel dashboard first:
+
+- `PUT_THROUGH=on` lets the agent hand a caller to your phone. The Exotel steps are in [BUILD_PLAN.md](./BUILD_PLAN.md), "What a live call needs from you".
+- `STREAM_KEY_REQUIRED=on` makes the agent refuse any call stream that does not carry `?key=<STREAM_SECRET>`, so the Voicebot URL becomes `wss://<tunnel-host>/ws?key=<STREAM_SECRET>`.
 
 The app finds the Go server through `mobile/.env`, which holds this computer's Wi-Fi address. If the computer's address changes, or the phone is on a different network, update `EXPO_PUBLIC_API_URL` there and restart `make mobile-start`.
 

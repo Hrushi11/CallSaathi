@@ -31,8 +31,8 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | B-1 | Store: SQLite schema, seed, data access | **Built** |
 | B-2 | Rules engine: decision order and tool authorisation | **Built** |
 | B-3 to B-5 | Telephony, AI and the call loop | **Built differently:** `backend/agent.py` connects Exotel to OpenAI Realtime and asks the Go server what to do (ADR-010) |
-| B-6 | REST API; app on real data | **Built** for Home, Calls and Rules |
-| B-7 | Put-through to the user's mobile | Next |
+| B-6 | REST API; app on real data | **Built** for Home, Calls (with recordings), Rules, People, Blocked numbers, Do Not Disturb, Settings, export, account deletion and the first-run check |
+| B-7 | Put-through to the user's mobile | **Built, not yet proven on a real call.** Off until `PUT_THROUGH=on` and the two Exotel applets below are added |
 | B-0 to B-6 | Backend | Planned |
 
 ## Part A · React Native UI
@@ -62,7 +62,7 @@ These need native code, a backend or a later part, and are wired in the part nam
 
 | Stub | Wired in |
 | --- | --- |
-| Real recordings. The mock plays one short sample tone for every call | B-6 |
+| Real recordings | **Done on real data.** The agent saves each call as a WAV and the app plays it |
 | Digest audio on Home | B-6 |
 | "Reply" and "Remind me" on a call | AI part (they are voice actions) |
 | "Change the time" on a reminder, and "Change" on a suggested reminder | Needs a time picker; not designed |
@@ -73,7 +73,7 @@ These need native code, a backend or a later part, and are wired in the part nam
 | "Grant" on a rule that needs a permission; "change" contact scope | Kotlin modules, UI-5 |
 | Help and About open a "not built yet" screen | No design exists |
 | In Settings: "Save the file" after an export, "Pay for someone else", "Change plan", "Cancel", and "Write to us" say "not built yet"; pausing does not touch forwarding | Backend, payments (out of prototype scope) |
-| Notifications are sent locally from the demo menu; nothing pushes them | B-6 |
+| Nothing pushes notifications. On real data the app asks the server every 15 seconds while it is open and raises a local notification for each new call | Real push needs an Expo development build and a push service |
 | Remote editing can switch a parent's rules on and off; adding a contact for them is done by voice | AI part |
 | The guardian's daily-summary notification (P-44) and the scam push | UI-10 |
 | Senior mode: nothing is spoken aloud; "Hear all of them" and "Fix this" say "not built yet"; the full-screen cards are raised by mock data, and answering one only dismisses it | AI part and backend |
@@ -83,7 +83,7 @@ These need native code, a backend or a later part, and are wired in the part nam
 | The under-18 exit screen (US-ONB-14): the design uses a checkbox, which leaves no way to declare being under 18 | Needs a design decision |
 | Sanchar Saathi report: opens the portal, details are not sent to it | Open question in TECH_SPEC §27 |
 | Payment sheet | Out of prototype scope |
-| Real data | B-6 |
+| Real data for What Saathi knows, Tasks, Reminders, Family and Senior mode | AI part and multi-user accounts |
 
 ### Copy written here because the specs give none
 
@@ -134,10 +134,19 @@ Nothing here blocks building or unit-testing B-3; all of it is needed before the
 
 - [ ] A Cloudflare quick tunnel: run `cloudflared tunnel --url http://localhost:3000` and put the `https://….trycloudflare.com` address it prints in `.env` as `PUBLIC_URL`. No account is needed. The address changes every time the tunnel restarts, so the Exotel flow has to be edited each time; keep the tunnel running during a demo.
 
-**The Exotel call flow** (I'll give exact values once B-3 is built)
+**The Exotel call flow**
 
-- [ ] Create an App in the Exotel dashboard: a **Voicebot** applet pointing at `wss://<PUBLIC_URL host>/exotel/stream?key=<STREAM_SECRET>`, followed by a **Greeting** and **Voicemail** applet as the fallback.
-- [ ] Assign that App to 020 4856 5367.
+- [x] An App in the Exotel dashboard with a **Voicebot** applet pointing at `wss://<tunnel-host>/ws`, assigned to 020 4856 5367. Done and working.
+- [ ] To lock the stream: change the applet URL to `wss://<tunnel-host>/ws?key=<STREAM_SECRET>`, then set `STREAM_KEY_REQUIRED=on` in `.env` and restart `make agent`.
+
+**Put-through** (hands a caller to your phone when the rules say so)
+
+- [ ] After the Voicebot applet, add a **Passthru** applet with the URL `https://<tunnel-host>/passthru`. The agent answers 200 when the caller should be connected and 302 when the call should end.
+- [ ] On the Passthru applet's 200 branch, add a **Connect** applet that dials your mobile (`USER_MSISDN`). On the other branch, add a **Hangup**.
+- [ ] Set `PUT_THROUGH=on` in `.env` and restart `make dev`.
+- [ ] Test it: call from another phone, decline on yours, and tell the agent it is a delivery. Your phone should ring again, this time from 020 4856 5367. If you do not answer, the call comes back to the agent, which takes a message and does not ring you a second time.
+
+The 200/302 convention is how I understand Exotel's Passthru applet to branch; it has not been tried against the real dashboard. If the applet branches differently, the fix is one line in `backend/agent.py` (`before_call`).
 
 **Your phone**
 
