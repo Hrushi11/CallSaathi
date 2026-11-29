@@ -59,7 +59,7 @@ describe('Do Not Disturb on Home (P-32)', () => {
     const start = jest.spyOn(client, 'startQuiet');
     await home('healthy', client);
     await screen.findByText('Answering your calls');
-    await fireEvent(screen.getByTestId('mic-button'), 'longPress');
+    await fireEvent.press(screen.getByTestId('quiet-button'));
     expect(screen.getByText('How long should I keep it quiet?')).toBeTruthy();
     expect(screen.getByText('Who can still reach you')).toBeTruthy();
     expect(screen.getByText('Amma')).toBeTruthy();
@@ -83,7 +83,7 @@ describe('Do Not Disturb on Home (P-32)', () => {
   it('"Choose" reveals longer durations up to 12 hours', async () => {
     await home('healthy');
     await screen.findByText('Answering your calls');
-    await fireEvent(screen.getByTestId('mic-button'), 'longPress');
+    await fireEvent.press(screen.getByTestId('quiet-button'));
     expect(screen.queryByText('12 hours')).toBeNull();
     await fireEvent.press(screen.getByTestId('quiet-choose'));
     expect(screen.getByText('12 hours')).toBeTruthy();
@@ -103,6 +103,18 @@ describe('Do Not Disturb on Home (P-32)', () => {
     expect(end).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Answering your calls')).toBeTruthy();
     expect(screen.getByText('While you were quiet')).toBeTruthy();
+  });
+
+  it('offers the button only while answering normally', async () => {
+    await home('quiet');
+    await screen.findByTestId('state-line');
+    expect(screen.queryByTestId('quiet-button')).toBeNull();
+  });
+
+  it('hides the button when forwarding is broken', async () => {
+    await home('brokenForwarding');
+    await screen.findByText('Not answering — tap to fix');
+    expect(screen.queryByTestId('quiet-button')).toBeNull();
   });
 
   it('refuses a session longer than 12 hours', async () => {

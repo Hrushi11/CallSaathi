@@ -18,13 +18,15 @@ type Props = {
   text: string;
   /** Attention and quiet. When set, the whole bar is tappable with a chevron. */
   onPress?: () => void;
+  /** A control at the right end of the bar, e.g. the Do Not Disturb button. */
+  trailing?: React.ReactNode;
 };
 
 /**
  * The permanent honesty bar (DESIGN_SPEC "StateLine specification").
  * It never scrolls and has no neutral state: ok, attention, or briefly checking.
  */
-export function StateLine({kind, text, onPress}: Props) {
+export function StateLine({kind, text, onPress, trailing}: Props) {
   const {colors, metrics} = useTheme();
   const [pulse] = useState(() => new Animated.Value(1));
 
@@ -108,17 +110,23 @@ export function StateLine({kind, text, onPress}: Props) {
     );
   }
   return (
-    <View
-      testID="state-line"
-      accessible
-      accessibilityLabel={text}
-      accessibilityLiveRegion="polite">
-      {content}
+    <View style={styles.wrap}>
+      <View
+        testID="state-line"
+        accessible
+        accessibilityLabel={text}
+        accessibilityLiveRegion="polite"
+        style={styles.grow}>
+        {content}
+      </View>
+      {trailing}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: {flexDirection: 'row', alignItems: 'center'},
+  grow: {flex: 1},
   bar: {flexDirection: 'row', alignItems: 'center', paddingVertical: 8},
   dotBox: {width: 20, alignItems: 'center'},
   text: {flex: 1, marginLeft: 12},

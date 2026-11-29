@@ -37,7 +37,7 @@ To run it on a phone:
 
 In a development build, **long-press the Home tab** to pick a demo state from a list: healthy, first run, broken forwarding, payment lapse, offline, outage, load error, many calls, quiet today, guardian, quiet, and three put-through variants. The state applies to every tab.
 
-The microphone opens the voice overlay, which plays a scripted exchange (there is no speech recognition yet); each tap on Home plays the next script. Long-press the microphone to open the Do Not Disturb sheet.
+The microphone opens the voice overlay, which plays a scripted exchange (there is no speech recognition yet); each tap on Home plays the next script. The bell icon at the top right of Home opens the Do Not Disturb sheet.
 
 Expo Go cannot run the app's own native Android code (call screening, forwarding, notification channels). Those parts will need an Expo development build on an Android device; see ADR-009.
 

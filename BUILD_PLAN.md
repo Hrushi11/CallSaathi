@@ -102,7 +102,6 @@ A real spoken conversation needs Hrushikesh's implementations behind the B-4 int
 
 | # | Decision | Needed by |
 | --- | --- | --- |
-| 1 | Where does Do Not Disturb start inside the app? DND-1 asks for "one tap in the app", but no screen in DESIGN_SPEC shows the control; the start sheet looks designed to open from the quick-settings tile. For now a long-press on the microphone opens it | UI-10 |
-| 2 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
+| 1 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
 
-Settled on 29 Nov: `react-native-svg` for icons, `expo-audio` for playback, Inter and Noto Sans bundled, text beats render, and "This was wrong" stays in the call detail's three-dot menu rather than on every card.
+Settled on 29 Nov: `react-native-svg` for icons, `expo-audio` for playback, Inter and Noto Sans bundled, text beats render, and "This was wrong" stays in the call detail's three-dot menu rather than on every card. Do Not Disturb starts from an icon button at the top right of Home (the specs draw no in-app control for it).

@@ -301,6 +301,8 @@ export const strings = {
         : `${first} can reach you`,
     reachUrgentOnly: 'Anyone who says it’s urgent can reach you',
     endNow: 'End now',
+    // The button's spoken label; on screen it is an icon at the top right of Home.
+    button: 'Do not disturb',
     whileQuiet: 'While you were quiet',
     held: 'Held during your meeting',
     onDemand: 'On demand',

@@ -253,10 +253,7 @@ export function HomeScreen({
   // place on day one and day one hundred (P-15).
   const micBlock = (
     <View style={styles.micBlock}>
-      <MicButton
-        onPress={actions.onTalk}
-        onLongPress={() => setQuietOpen(true)}
-      />
+      <MicButton onPress={actions.onTalk} />
       <View style={{minHeight: metrics.touchTarget}}>
         {latest ? null : (
           <Button
@@ -272,7 +269,26 @@ export function HomeScreen({
 
   return (
     <View style={root}>
-      <StateLine kind={line.kind} text={line.text} onPress={onLinePress} />
+      <StateLine
+        kind={line.kind}
+        text={line.text}
+        onPress={onLinePress}
+        trailing={
+          line.kind === 'ok' ? (
+            <Pressable
+              testID="quiet-button"
+              accessibilityRole="button"
+              accessibilityLabel={strings.quiet.button}
+              onPress={() => setQuietOpen(true)}
+              style={[
+                styles.quietButton,
+                {marginRight: metrics.screenPadding - 12},
+              ]}>
+              <Icon name="bell-off" color="inkMuted" />
+            </Pressable>
+          ) : null
+        }
+      />
       {data.offline ? <Strip text={strings.strips.offline} /> : null}
       {data.status.kind === 'outage' ? (
         <Strip text={strings.strips.outage} />
@@ -339,5 +355,11 @@ const styles = StyleSheet.create({
   chevronOpen: {transform: [{rotate: '90deg'}]},
   empty: {flex: 1, justifyContent: 'center', paddingVertical: 48},
   endAction: {marginTop: 16},
+  quietButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   micBlock: {alignItems: 'center', paddingTop: 24, paddingBottom: 16},
 });
