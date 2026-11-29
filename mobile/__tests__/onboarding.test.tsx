@@ -360,10 +360,10 @@ describe('ForwardingStep (P-08)', () => {
     await renderScreen(<Harness api={c} operator="BSNL" />, c);
     await fireEvent.press(screen.getByTestId('fwd-turn-on'));
     await fireEvent.press(await screen.findByTestId('fwd-hand-no_answer'));
-    expect(screen.getByText('**61*+918045678900**30#')).toBeTruthy();
+    expect(screen.getByText('**61*+912048565367**30#')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('manual-copy'));
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
-      '**61*+918045678900**30#',
+      '**61*+912048565367**30#',
     );
     await fireEvent.press(screen.getByTestId('manual-done'));
     expect(screen.getAllByText('done')).toHaveLength(2);

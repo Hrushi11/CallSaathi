@@ -81,15 +81,15 @@ func run(log *slog.Logger) error {
 
 // seed creates the one demo user the first time the binary runs.
 func seed(ctx context.Context, log *slog.Logger, db *store.Store, cfg config.Config) error {
-	if cfg.UserMSISDN == "" || cfg.TwilioNumber == "" {
-		log.Warn("not seeding: set USER_MSISDN and TWILIO_NUMBER in .env")
+	if cfg.UserMSISDN == "" || cfg.AgentNumber == "" {
+		log.Warn("not seeding: set USER_MSISDN and EXOTEL_NUMBER in .env")
 		return nil
 	}
 	data, err := store.ReadSeed(cfg.SeedPath)
 	if err != nil {
 		return err
 	}
-	seeded, err := db.SeedIfEmpty(ctx, data, cfg.UserMSISDN, cfg.TwilioNumber, time.Now())
+	seeded, err := db.SeedIfEmpty(ctx, data, cfg.UserMSISDN, cfg.AgentNumber, time.Now())
 	if err != nil {
 		return err
 	}

@@ -2,8 +2,8 @@ import {ForwardCondition, OnboardingApi, OnboardingStep, Sim} from './types';
 
 const sample: number = require('../../assets/mock/sample.wav');
 
-/** The number CallSaathi answers on for this user, as drawn in DESIGN_SPEC P-56. */
-export const MOCK_SAATHI_NUMBER = '+918045678900';
+/** The number CallSaathi answers on for the demo user: the Exotel number. */
+export const MOCK_SAATHI_NUMBER = '+912048565367';
 
 export type MockOnboardingOptions = {
   delayMs: number;

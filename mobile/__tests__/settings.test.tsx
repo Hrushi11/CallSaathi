@@ -180,7 +180,7 @@ describe('ForwardingScreen (P-56)', () => {
     expect(screen.getByText('Checked 20 minutes ago')).toBeTruthy();
     expect(screen.getAllByText('done')).toHaveLength(3);
     expect(screen.getByText('Jio')).toBeTruthy();
-    expect(screen.getByText('+91 80456 78900')).toBeTruthy();
+    expect(screen.getByText('+91 20485 65367')).toBeTruthy();
     expect(screen.queryByTestId('forwarding-repair')).toBeNull();
     await fireEvent.press(screen.getByTestId('forwarding-test'));
     expect(await screen.findByText('Forwarding is working')).toBeTruthy();

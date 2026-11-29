@@ -1,111 +1,191 @@
 """
-Minimal Exotel Voicebot test - no AI, no API keys.
+CallSaathi - AI phone agent using the OpenAI Realtime API.
 
-What it does on each call:
-  1. Prints every event Exotel sends (connected, start, media, dtmf, stop)
-  2. Shows a live volume bar in the terminal when your friend talks
-  3. Plays your friend's voice back to them ~1 second later (echo)
-  4. Saves the call audio as call_<id>.wav so you can listen afterwards
+Phone call -> Exotel Voicebot -> this server -> OpenAI Realtime -> AI voice back to the caller.
 
 Setup:
   pip install websockets
-  python echo_test.py
-  ngrok http 7860
-  Put wss://<ngrok-host>/ws in the Voicebot applet's URL.
+  export OPENAI_API_KEY="sk-..."
+  python3 agent_openai.py
+  cloudflared tunnel --url http://localhost:7860
+  Voicebot applet URL: wss://<tunnel-host>/ws
 """
 import asyncio
 import base64
 import json
-import math
-import wave
+import os
 from array import array
 
+from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
 PORT = 7860
-SAMPLE_RATE = 8000            # Exotel default: 8 kHz, 16-bit, mono, little-endian PCM
-BYTES_PER_SEC = SAMPLE_RATE * 2
-ECHO_DELAY_SEC = 1.0
-CHUNK = 3200                  # 200 ms; Exotel wants outgoing chunks in multiples of 320 bytes
+MODEL = os.environ.get("OPENAI_MODEL", "gpt-realtime-2.1")
+VOICE = os.environ.get("OPENAI_VOICE", "marin")
+OPENAI_URL = f"wss://api.openai.com/v1/realtime?model={MODEL}"
+API_KEY = os.environ["OPENAI_API_KEY"]
+CHUNK = 3200  # 200 ms of 8 kHz audio; Exotel wants outgoing chunks in multiples of 320 bytes
+
+# Edit this to change how your AI behaves on calls.
+SYSTEM_PROMPT = (
+    "You are CallSaathi, a friendly assistant answering phone calls for the owner of this number, "
+    "who is busy right now. Speak in short, natural sentences. Reply in the language the caller uses "
+    "(Hindi, English, or Hinglish). Ask who is calling and why, and say the message will be passed on."
+)
 
 
-def volume_bar(pcm: bytes) -> str:
-    samples = array("h", pcm)
-    if not samples:
-        return ""
-    rms = math.sqrt(sum(s * s for s in samples) / len(samples))
-    level = min(int(rms / 500), 40)
-    return "#" * level
+# ---------- audio format conversion ----------
+# Exotel: 8 kHz 16-bit mono PCM. OpenAI Realtime: 24 kHz 16-bit mono PCM, both directions.
+
+def upsample_8k_to_24k(pcm: bytes) -> bytes:
+    s = array("h", pcm)
+    out = array("h")
+    n = len(s)
+    for i in range(n):
+        a = s[i]
+        b = s[i + 1] if i + 1 < n else a
+        out.append(a)
+        out.append((2 * a + b) // 3)
+        out.append((a + 2 * b) // 3)
+    return out.tobytes()
 
 
-async def handle_call(ws):
-    print("\n=== WebSocket connected ===")
+class Downsample24kTo8k:
+    """Averages every 3 samples; keeps leftovers between chunks."""
+
+    def __init__(self):
+        self.carry = array("h")
+
+    def process(self, pcm: bytes) -> bytes:
+        s = self.carry + array("h", pcm)
+        usable = len(s) - len(s) % 3
+        out = array("h", [(s[i] + s[i + 1] + s[i + 2]) // 3 for i in range(0, usable, 3)])
+        self.carry = s[usable:]
+        return out.tobytes()
+
+
+# ---------- call handling ----------
+
+async def handle_call(exotel):
+    print("\n=== Call connected ===")
+
+    # Wait for Exotel's 'start' event, which carries the stream id we must send back.
     stream_sid = None
-    recording = bytearray()
-    echo_buffer = bytearray()
-    wav_name = "call_unknown.wav"
+    async for raw in exotel:
+        msg = json.loads(raw)
+        if msg.get("event") == "start":
+            start = msg.get("start", {})
+            stream_sid = start.get("stream_sid") or msg.get("stream_sid")
+            print(f"From {start.get('from')} -> {start.get('to')}")
+            break
+    if not stream_sid:
+        return
+
+    async def send_to_phone(pcm: bytes):
+        await exotel.send(json.dumps({
+            "event": "media",
+            "stream_sid": stream_sid,
+            "media": {"payload": base64.b64encode(pcm).decode()},
+        }))
 
     try:
-        async for raw in ws:
-            msg = json.loads(raw)
-            event = msg.get("event")
+        async with connect(
+            OPENAI_URL,
+            additional_headers={"Authorization": f"Bearer {API_KEY}"},
+            max_size=None,
+        ) as openai:
+            # Configure the session: instructions, audio formats, voice, and automatic turn-taking.
+            await openai.send(json.dumps({
+                "type": "session.update",
+                "session": {
+                    "type": "realtime",
+                    "model": MODEL,
+                    "instructions": SYSTEM_PROMPT,
+                    "output_modalities": ["audio"],
+                    "audio": {
+                        "input": {
+                            "format": {"type": "audio/pcm", "rate": 24000},
+                            "turn_detection": {"type": "server_vad"},
+                        },
+                        "output": {
+                            "format": {"type": "audio/pcm", "rate": 24000},
+                            "voice": VOICE,
+                        },
+                    },
+                },
+            }))
+            # Make the AI speak first.
+            await openai.send(json.dumps({
+                "type": "response.create",
+                "response": {"instructions": "Greet the caller briefly and ask how you can help."},
+            }))
+            print(f"OpenAI session open ({MODEL}, voice={VOICE})")
 
-            if event == "media":
-                pcm = base64.b64decode(msg["media"]["payload"])
-                recording.extend(pcm)
-                echo_buffer.extend(pcm)
+            async def phone_to_openai():
+                async for raw in exotel:
+                    msg = json.loads(raw)
+                    event = msg.get("event")
+                    if event == "media":
+                        pcm = base64.b64decode(msg["media"]["payload"])
+                        await openai.send(json.dumps({
+                            "type": "input_audio_buffer.append",
+                            "audio": base64.b64encode(upsample_8k_to_24k(pcm)).decode(),
+                        }))
+                    elif event == "stop":
+                        print("\n[caller hung up]")
+                        return
 
-                bar = volume_bar(pcm)
-                print(f"\rvoice |{bar:<40}|", end="", flush=True)
+            async def openai_to_phone():
+                out_buf = bytearray()
+                down = Downsample24kTo8k()
+                async for raw in openai:
+                    ev = json.loads(raw)
+                    t = ev.get("type")
 
-                # Echo: once we have >1s buffered, send audio back in 200 ms chunks
-                while stream_sid and len(echo_buffer) >= ECHO_DELAY_SEC * BYTES_PER_SEC + CHUNK:
-                    out = bytes(echo_buffer[:CHUNK])
-                    del echo_buffer[:CHUNK]
-                    await ws.send(json.dumps({
-                        "event": "media",
-                        "stream_sid": stream_sid,
-                        "media": {"payload": base64.b64encode(out).decode()},
-                    }))
+                    if t == "response.output_audio.delta":
+                        out_buf.extend(down.process(base64.b64decode(ev["delta"])))
+                        while len(out_buf) >= CHUNK:
+                            await send_to_phone(bytes(out_buf[:CHUNK]))
+                            del out_buf[:CHUNK]
 
-            elif event == "start":
-                start = msg.get("start", {})
-                stream_sid = start.get("stream_sid") or msg.get("stream_sid")
-                call_sid = start.get("call_sid", "unknown")
-                wav_name = f"call_{call_sid}.wav"
-                print(f"[start] stream_sid={stream_sid}")
-                print(f"        from={start.get('from')} to={start.get('to')}")
-                print(f"        format={start.get('media_format')}")
-                print("Talk now - you should hear yourself ~1 second later.")
+                    elif t == "response.output_audio.done" and out_buf:
+                        out_buf.extend(b"\x00" * (-len(out_buf) % 320))  # pad tail to 320 bytes
+                        await send_to_phone(bytes(out_buf))
+                        out_buf.clear()
 
-            elif event == "dtmf":
-                print(f"\n[dtmf] key pressed: {msg.get('dtmf', {}).get('digit')}")
+                    elif t == "input_audio_buffer.speech_started":
+                        # Caller started talking: stop the AI's audio on the phone immediately.
+                        # (OpenAI cancels its own response automatically with server_vad.)
+                        out_buf.clear()
+                        await exotel.send(json.dumps({"event": "clear", "stream_sid": stream_sid}))
+                        print("\n[caller speaking]", end="", flush=True)
 
-            elif event == "stop":
-                print("\n[stop] call ended by Exotel")
-                break
+                    elif t == "response.output_audio_transcript.delta":
+                        print(ev.get("delta", ""), end="", flush=True)
 
-            else:
-                # 'connected', 'mark', or anything new - print it so you can see the protocol
-                print(f"\n[{event}] {json.dumps(msg)[:300]}")
+                    elif t == "response.created":
+                        print("\nAI: ", end="", flush=True)
+
+                    elif t == "error":
+                        print(f"\n[openai error] {ev.get('error')}")
+
+            tasks = [asyncio.create_task(phone_to_openai()), asyncio.create_task(openai_to_phone())]
+            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for t in pending:
+                t.cancel()
+            for t in done:
+                if t.exception():
+                    print(f"\n[error] {t.exception()}")
 
     except Exception as e:
         print(f"\n[error] {e}")
     finally:
-        if recording:
-            with wave.open(wav_name, "wb") as w:
-                w.setnchannels(1)
-                w.setsampwidth(2)
-                w.setframerate(SAMPLE_RATE)
-                w.writeframes(bytes(recording))
-            secs = len(recording) / BYTES_PER_SEC
-            print(f"Saved {secs:.1f}s of audio to {wav_name}")
-        print("=== WebSocket closed ===")
+        print("\n=== Call ended ===")
 
 
 async def main():
     async with serve(handle_call, "0.0.0.0", PORT, max_size=None):
-        print(f"Listening on ws://0.0.0.0:{PORT}  (expose with: ngrok http {PORT})")
+        print(f"CallSaathi (OpenAI) listening on port {PORT}  (tunnel: cloudflared tunnel --url http://localhost:{PORT})")
         await asyncio.Future()
 
 

@@ -30,7 +30,7 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | B-0 | Go scaffold: one binary, config, content-free logging, health endpoint, lint, CI | **Built** |
 | B-1 | Store: SQLite schema, seed, data access | **Built** |
 | B-2 | Rules engine: decision order and tool authorisation | **Built** |
-| B-3 | Telephony: Twilio webhook and media stream | Next |
+| B-3 | Telephony: Exotel Voicebot stream | Next |
 | B-4 to B-7 | AI skeleton, orchestrator, REST API, put-through | Planned |
 | B-0 to B-6 | Backend | Planned |
 
@@ -103,20 +103,49 @@ Review these in `mobile/src/strings.ts`; each is marked there with a "Not in the
 
 ## Part B · Backend
 
-The single Go binary from SCAFFOLD_PROTOTYPE.md §3. Twilio number: **+1 737 221 2163**. Credentials go in `.env`, never in the repo.
+The single Go binary from SCAFFOLD_PROTOTYPE.md §3. Telephony is **Exotel**; calls are forwarded to **020 4856 5367** (`+912048565367`). Credentials go in `.env`, never in the repo.
 
 | Part | Scope | Spec | You can then |
 | --- | --- | --- | --- |
 | **B-0** | Go scaffold: layout, `go.mod`, lint, tests, `.env.example`, `make dev`, CI job | SCAFFOLD_PROTOTYPE §2, §3 | Run the binary and hit `/healthz` |
 | **B-1** | Store: SQLite migrations for the eight entities, seed file, data access with tests | TECH_SPEC §13 | Seed the one demo user |
 | **B-2** | Policy: `Evaluate` and `Authorize` as pure functions, full decision-order tests | TECH_SPEC §11, ADR-003 | Trust every outcome to a tested rule |
-| **B-3** | Telephony: Twilio voice webhook, media stream, μ-law transcoding, fallback greeting and voicemail | TECH_SPEC §7.4, SCAFFOLD Appendix A | Dial the number and hear a recorded greeting |
+| **B-3** | Telephony: Exotel Voicebot stream over a WebSocket, 8 kHz ↔ 16 kHz PCM, barge-in with `clear`, the Passthru call details | TECH_SPEC §7.4 | Dial the number and hear a recorded greeting |
 | **B-4** | AI skeleton: `speech`, `dialogue` and `guard` interfaces with scripted fakes. No vendor code | TECH_SPEC §9, §10, §12 | Hand Hrushikesh three interfaces to implement |
 | **B-5** | Orchestrator: per-call state machine, turn loop, limits, outcomes written to the store. Runs end to end on the fakes | TECH_SPEC §6 | Simulate a full call in a test |
 | **B-6** | REST API and digest text; app switched from mock to real client | TECH_SPEC §14.1 | See real calls in the app |
 | **B-7** | Stretch: put-through to the user's mobile | TECH_SPEC §6.5 | Say "it's urgent" and get connected |
 
 A real spoken conversation needs Hrushikesh's implementations behind the B-4 interfaces. Until then B-5 is proven by tests on the fakes, and a live call reaches the greeting and voicemail only.
+
+## What a live call needs from you
+
+Nothing here blocks building or unit-testing B-3; all of it is needed before the first real call.
+
+**Exotel account**
+
+- [ ] Confirm 020 4856 5367 is active on the account with incoming calls enabled (KYC complete).
+- [ ] Confirm **AgentStream / the Voicebot applet** is enabled. It is a feature Exotel switches on per account; if "Voicebot" is not in the applet list when building a call flow, ask Exotel support to enable it.
+- [ ] Say which region the account is in. The dashboard's API settings show the host: `api.exotel.com` or `api.in.exotel.com`.
+- [ ] Put the Account SID, API key and API token in `.env`. These are only used to place calls (put-through, B-7).
+
+**Reaching this machine**
+
+- [ ] An ngrok account and its auth token, then `ngrok http 3000`. Put the HTTPS URL in `.env` as `PUBLIC_URL`. A free ngrok URL changes on every restart, which means editing the Exotel flow each time; a reserved domain avoids that.
+
+**The Exotel call flow** (I'll give exact values once B-3 is built)
+
+- [ ] Create an App in the Exotel dashboard: a **Voicebot** applet pointing at `wss://<PUBLIC_URL host>/exotel/stream?key=<STREAM_SECRET>`, followed by a **Greeting** and **Voicemail** applet as the fallback.
+- [ ] Assign that App to 020 4856 5367.
+
+**Your phone**
+
+- [ ] Your own mobile number in `.env` as `USER_MSISDN`.
+- [ ] A second phone to call from, so you can decline on your own and watch it forward.
+
+**From Hrushikesh**
+
+- [ ] Which speech-recognition, speech-synthesis and language-model services he is using, and whether he will implement the three Go interfaces from B-4 directly or expose his work as a service this binary calls.
 
 ## Decisions
 

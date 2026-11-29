@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/neeveshjain/CallSaathi/internal/phone"
 )
 
 // Config is everything the single binary needs to start.
@@ -26,13 +28,21 @@ type Config struct {
 	AppAPIToken string
 	// HashPepper is mixed into phone-number hashes.
 	HashPepper string
-	// PublicWebhookURL is the public HTTPS base URL Twilio calls (ngrok).
-	PublicWebhookURL string
-	// Twilio credentials and the number calls are forwarded to.
-	TwilioAccountSID string
-	TwilioAuthToken  string
-	TwilioNumber     string
-	// UserMSISDN is the demo user's own mobile, for put-through.
+	// PublicURL is the public HTTPS base URL Exotel reaches (ngrok).
+	PublicURL string
+	// Exotel credentials, for placing calls (put-through). Receiving a
+	// call needs none of them.
+	ExotelAccountSID string
+	ExotelAPIKey     string
+	ExotelAPIToken   string
+	// ExotelSubdomain is the API host, e.g. "api.exotel.com".
+	ExotelSubdomain string
+	// AgentNumber is the Exotel number calls are forwarded to, in E.164.
+	AgentNumber string
+	// StreamSecret guards the media WebSocket; it goes in the URL Exotel
+	// is given, so only Exotel can open a call stream.
+	StreamSecret string
+	// UserMSISDN is the demo user's own mobile in E.164, for put-through.
 	UserMSISDN string
 }
 
@@ -76,7 +86,7 @@ func get(key, fallback string) string {
 }
 
 // FromEnv builds a Config and checks what must be present to start.
-// Twilio and vendor settings are optional until a real call is placed.
+// Exotel and vendor settings are optional until a real call is placed.
 func FromEnv() (Config, error) {
 	c := Config{
 		Env:              get("ENV", "dev"),
@@ -86,11 +96,27 @@ func FromEnv() (Config, error) {
 		SeedPath:         get("SEED_PATH", "seed/demo.json"),
 		AppAPIToken:      get("APP_API_TOKEN", ""),
 		HashPepper:       get("HASH_PEPPER", ""),
-		PublicWebhookURL: get("PUBLIC_WEBHOOK_URL", ""),
-		TwilioAccountSID: get("TWILIO_ACCOUNT_SID", ""),
-		TwilioAuthToken:  get("TWILIO_AUTH_TOKEN", ""),
-		TwilioNumber:     get("TWILIO_NUMBER", ""),
-		UserMSISDN:       get("USER_MSISDN", ""),
+		PublicURL:        get("PUBLIC_URL", ""),
+		ExotelAccountSID: get("EXOTEL_ACCOUNT_SID", ""),
+		ExotelAPIKey:     get("EXOTEL_API_KEY", ""),
+		ExotelAPIToken:   get("EXOTEL_API_TOKEN", ""),
+		ExotelSubdomain:  get("EXOTEL_SUBDOMAIN", "api.exotel.com"),
+		StreamSecret:     get("STREAM_SECRET", ""),
+	}
+	// Numbers may be typed the way they are dialled (02048565367).
+	for _, n := range []struct {
+		key string
+		dst *string
+	}{{"EXOTEL_NUMBER", &c.AgentNumber}, {"USER_MSISDN", &c.UserMSISDN}} {
+		raw := get(n.key, "")
+		if raw == "" {
+			continue
+		}
+		e164, err := phone.Normalize(raw)
+		if err != nil {
+			return c, fmt.Errorf("%s: %w", n.key, err)
+		}
+		*n.dst = e164
 	}
 	var missing []string
 	if c.AppAPIToken == "" {

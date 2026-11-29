@@ -24,7 +24,7 @@ This repository is a single-user prototype. Start with these documents:
 Requirements: Go 1.27 or later.
 
 ```sh
-cp .env.example .env   # then set APP_API_TOKEN, HASH_PEPPER, USER_MSISDN, TWILIO_NUMBER
+cp .env.example .env   # then set APP_API_TOKEN, HASH_PEPPER, USER_MSISDN
 make dev               # runs the server on :3000; http://localhost:3000/healthz
 make test              # unit and integration tests
 make lint              # go vet and golangci-lint
@@ -38,7 +38,7 @@ On first run it creates `data/saathi.db` and seeds the one demo user, their cont
 | `internal/policy/` | The rules engine. Pure functions only: no clock, storage or network. It has the final say on every action |
 | `internal/store/` | SQLite access. The only place call content lives |
 | `internal/logging/` | The logger. It drops any attribute that would carry call content or a phone number |
-| `internal/config/`, `internal/id/`, `internal/httpx/` | Settings from the environment, ids and number hashes, the router |
+| `internal/config/`, `internal/id/`, `internal/phone/`, `internal/httpx/` | Settings from the environment, ids and number hashes, phone-number normalisation, the router |
 | `migrations/` | SQL, embedded in the binary and applied at start-up |
 | `seed/demo.json` | The demo user |
 

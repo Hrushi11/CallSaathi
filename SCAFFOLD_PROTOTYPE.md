@@ -49,7 +49,7 @@ Stretch, last: an urgent caller is put through to the user's real mobile (TECH_S
 | Audio storage | Local `data/recordings/` folder | S3 / MinIO, envelope-encrypted |
 | Key management | None | AWS KMS, per-user keys |
 | Local run | `make dev` runs the binary. **No Docker** | Docker Compose, 18 containers |
-| Telephony | Twilio number + Media Streams, per SCAFFOLD.md Appendix A | Licensed Indian provider |
+| Telephony | **Exotel**: the number 020 4856 5367 with a Voicebot applet streaming audio over a WebSocket | Licensed Indian provider |
 | Client | **Expo SDK 58** (React Native 0.88), JS screens only, run in Expo Go (ADR-009) | RN 0.76 + 5 Kotlin native modules |
 | App auth | One static token in `.env` | OTP, device-bound tokens, PIN |
 | CI | One GitHub Actions workflow: Go vet + test, RN lint + typecheck + test | Three gated workflows |
@@ -82,7 +82,7 @@ CallSaathi/
 ├── .github/workflows/ci.yml
 ├── cmd/saathi/main.go           the one binary
 ├── internal/
-│   ├── telephony/               Provider interface + Twilio adapter
+│   ├── telephony/               Provider interface + Exotel adapter
 │   ├── speech/                  Recognizer and Synthesizer interfaces + one adapter each
 │   ├── orchestrator/            per-call state machine, turn loop, hard limits
 │   ├── dialogue/                prompt assembly, reply and tool proposals
@@ -109,7 +109,7 @@ Each `internal/` package maps to one service in TECH_SPEC §5, so splitting it o
 
 | Package | Prototype scope | Spec |
 | --- | --- | --- |
-| `telephony` | Twilio voice webhook, Media Streams WebSocket, μ-law ↔ 16 kHz PCM, `clear` for barge-in, `mark` for what the caller heard, hang up | §7.4, Appendix A |
+| `telephony` | Exotel Voicebot stream over a WebSocket: 8 kHz 16-bit PCM ↔ 16 kHz PCM, `clear` for barge-in, `mark` for what the caller heard, hang up | §7.4 |
 | `speech` | Streaming recognition and synthesis for Hindi, Hinglish, English. Greeting synthesised once and cached | §9, §6.3 |
 | `orchestrator` | States from §6.2. Guard and dialogue run concurrently per turn. Limits: 3 minutes, 12 turns, 2 clarifying questions | §6.1, §6.2 |
 | `dialogue` | Caller speech only in user-turn positions. Tools: `take_message`, `put_through`, `offer_callback`, `decline` | §10, I2 |
@@ -119,7 +119,7 @@ Each `internal/` package maps to one service in TECH_SPEC §5, so splitting it o
 | `notify` | Builds the digest text from stored calls in the PRODUCT_SPEC order | SUM-6, SUM-10 |
 | `api` | Routes in §4.3 | §14.1 |
 
-If any dependency fails mid-call, the caller hears a recorded line and can leave a voicemail, using Twilio's fallback URL (I7). If `guard` is down, calls are message-only (ADR-005).
+If any dependency fails mid-call, the caller hears a recorded line and can leave a voicemail: the Exotel call flow continues to a Greeting and Voicemail step when the stream ends or cannot be opened (I7). If `guard` is down, calls are message-only (ADR-005).
 
 ### 4.2 · Data
 
@@ -136,9 +136,9 @@ Left out: `sim_binding`, `priority_contact` (a flag on `contact` is enough), `co
 | Route | Purpose | Story |
 | --- | --- | --- |
 | `GET /healthz` | Liveness | — |
-| `POST /twilio/voice` | Answers the call, opens the media stream | US-SCR-1 |
-| `GET /twilio/media` | Bidirectional audio WebSocket | US-SCR-1 |
-| `POST /twilio/fallback` | Recorded greeting and voicemail | US-SCR-11 |
+| `GET /exotel/stream` | Bidirectional audio WebSocket opened by Exotel's Voicebot applet | US-SCR-1 |
+| `GET /exotel/passthru` | Call details from Exotel's Passthru applet (caller number, call id) | US-SCR-1 |
+| Recorded greeting and voicemail | Configured in the Exotel call flow as the step after the Voicebot applet, so it works when this server is down | US-SCR-11 |
 | `GET /v1/state` | State line: answering or not | US-REC-1 |
 | `GET /v1/digest` | Digest text, on demand | US-SUM-8 |
 | `GET /v1/calls`, `GET /v1/calls/{id}` | History, gist, transcript | US-MSG-4 |
@@ -164,7 +164,7 @@ Each screen implements loading, empty and error states from the DESIGN_SPEC stat
 
 ### 4.5 · Environment
 
-`.env.example` holds placeholders for: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMBER`, `PUBLIC_WEBHOOK_URL`, `USER_MSISDN`, `APP_API_TOKEN`, and one key each for the ASR, TTS and LLM vendors.
+`.env.example` holds placeholders for: `EXOTEL_NUMBER`, `EXOTEL_ACCOUNT_SID`, `EXOTEL_API_KEY`, `EXOTEL_API_TOKEN`, `EXOTEL_SUBDOMAIN`, `PUBLIC_URL`, `STREAM_SECRET`, `USER_MSISDN`, `APP_API_TOKEN`, `HASH_PEPPER`, and later one key each for the ASR, TTS and LLM vendors.
 
 ---
 
@@ -175,7 +175,7 @@ Each step ends runnable with tests passing.
 | # | Step | You can then |
 | --- | --- | --- |
 | 0 | Scaffold: layout, manifests, lint, tests, CI, README, `make dev` | Run the binary and hit `/healthz` |
-| 1 | Twilio webhook, media stream, cached greeting | Dial the number and hear the greeting |
+| 1 | Exotel stream, cached greeting | Dial the number and hear the greeting |
 | 2 | Turn loop: ASR → dialogue → TTS, barge-in | Hold a conversation |
 | 3 | Policy, tools, outcomes, store, seed | See each call end in one outcome, logged with its deciding rule |
 | 4 | Guard, scam end, 30-day block | Read a scam script and be cut off |
@@ -188,12 +188,12 @@ Steps 1, 2 and 4 cannot be fully tested without live vendor accounts. Their unit
 
 ## 6 · Running the demo
 
-Two ways to place the call, in order of effort:
+Two ways to place the call:
 
-1. **Dial the Twilio number directly.** Proves the whole agent loop. This is the default demo.
-2. **Forward an Indian SIM to it** with the codes in SCAFFOLD.md §A.4. Proves the real path, with the caveats in §A.1: international forwarding is often blocked on prepaid, the user pays ISD rates, and latency is not representative.
+1. **Dial 020 4856 5367 directly.** Proves the whole agent loop.
+2. **Forward your SIM to it.** Proves the real path. From the phone's own dialler: `**67*02048565367#` (when busy), `**61*02048565367**30#` (when unanswered), `**62*02048565367#` (when unreachable). `##002#` cancels all three. Switch Wi-Fi calling off first.
 
----
+Because the number is Indian, forwarding to it is an ordinary domestic forward: no international-forwarding setup, no ISD charges, and latency measured on it is representative. The three warnings in SCAFFOLD.md Appendix A about a US number no longer apply.
 
 ## 7 · Departures from the specs, for your yes or no
 
@@ -203,11 +203,10 @@ Two ways to place the call, in order of effort:
 | 2 | SQLite, no Docker | TECH_SPEC §13 names Postgres | One user, one file, nothing to install |
 | 3 | Guard uses a different model and prompt, but may share a vendor and process with dialogue | ADR-004 requires a separate vendor and deployment | Keeps the logical independence and concurrency; drops the operational separation |
 | 4 | Recordings stored unencrypted on local disk | ADR-007 | Demo data only. Do not point real strangers' calls at it for long |
-| 5 | A US Twilio number | Invariant I5, licensed Indian provider | Instant, no KYC; SCAFFOLD.md Appendix A already proposes it for the prototype |
-| 6 | No native Android modules, so Backup mode only | TECH_SPEC §8 | The on-device priority check (I3) only matters once the app can silence calls |
+| 5 | No native Android modules, so Backup mode only | TECH_SPEC §8 | The on-device priority check (I3) only matters once the app can silence calls |
 
 ## 8 · What I need from you before step 1
 
 - **Vendors.** Which ASR, TTS and LLM providers do you have accounts for? They must stream and handle Hindi, Hinglish and Indian English on 8 kHz phone audio. I have not picked any.
-- **A Twilio account** with a voice-capable number.
+- **Exotel:** the number 020 4856 5367 with a call flow that streams to this server. See the checklist in BUILD_PLAN.md.
 - **OK to install** Go and ngrok now, and a JDK plus Android SDK when we reach step 5.
