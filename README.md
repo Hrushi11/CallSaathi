@@ -17,7 +17,24 @@ This repository is a single-user prototype. Start with these documents:
 ## What is built
 
 - **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, the You tab with People, Blocked numbers and What Saathi knows, the voice overlay, Do Not Disturb, the guardian card, the put-through screen, setup (onboarding), Tasks, bookings and Reminders, Family (the guardian's side), Senior mode, and Settings. Of the designed surfaces, only the Android quick-settings tile and home-screen widget are not built. It runs on mock data; the other You destinations are placeholders.
-- **Backend** (repo root, Go): one binary with config, a logger that withholds call content, a health endpoint, the SQLite store with the seeded demo user, and the rules engine that decides every call's outcome. It does not answer calls yet: telephony, the AI interfaces, the call loop and the app's REST API come next.
+- **Backend** (repo root, Go): the store, the rules engine that decides every call's outcome, a REST API for the app, and an internal API for the voice agent.
+- **Voice agent** (`backend/`, Python): answers calls from Exotel using OpenAI's Realtime API, asks the Go server what to do with each call, and saves the transcript and the outcome.
+- **Wired together:** a call to 020 4856 5367 is answered by the agent and shows up in the app's Home, Calls and Rules. A correction made in the app changes how the next call from that number is handled.
+
+## Running the whole thing
+
+Four terminals, from the repo root:
+
+```sh
+make dev            # 1. the Go server on :3000
+make agent          # 2. the voice agent on :7860
+make tunnel         # 3. a public address for the agent
+make mobile-start   # 4. the app; scan the QR code with your phone
+```
+
+Then, each time the tunnel address changes, put `wss://<tunnel-host>/ws` in the Exotel Voicebot applet.
+
+The app finds the Go server through `mobile/.env`, which holds this computer's Wi-Fi address. If the computer's address changes, or the phone is on a different network, update `EXPO_PUBLIC_API_URL` there and restart `make mobile-start`.
 
 ## Backend
 
@@ -27,7 +44,8 @@ Requirements: Go 1.27 or later.
 cp .env.example .env   # then set APP_API_TOKEN, HASH_PEPPER, USER_MSISDN
 make dev               # runs the server on :3000; http://localhost:3000/healthz
 make tunnel            # a Cloudflare quick tunnel, so Exotel can reach this machine
-make test              # unit and integration tests
+make test              # Go unit and integration tests
+make agent-test        # the voice agent's tests (no network needed)
 make lint              # go vet and golangci-lint
 ```
 
@@ -41,7 +59,10 @@ On first run it creates `data/saathi.db` and seeds the one demo user, their cont
 | `internal/logging/` | The logger. It drops any attribute that would carry call content or a phone number |
 | `internal/config/`, `internal/id/`, `internal/phone/`, `internal/httpx/` | Settings from the environment, ids and number hashes, phone-number normalisation, the router |
 | `migrations/` | SQL, embedded in the binary and applied at start-up |
+| `internal/api/` | `/v1/*` for the app, `/internal/*` for the voice agent, each with its own secret |
 | `seed/demo.json` | The demo user |
+| `backend/agent.py` | The voice agent's two WebSockets: Exotel and OpenAI Realtime |
+| `backend/call_logic.py` | What the agent is told, what it asks the rules engine, what is saved. No network code |
 
 ## Mobile app
 
@@ -60,7 +81,7 @@ To run it on a phone:
 3. Run `make mobile-start`, then scan the QR code: with the Camera app on iPhone, or from inside Expo Go on Android.
 4. If the phone cannot reach the computer, run `cd mobile && npx expo start --tunnel` instead.
 
-In a development build, **long-press the Home tab** to pick a demo state from a list: healthy, first run, broken forwarding, payment lapse, offline, outage, load error, many calls, quiet today, guardian, quiet, three put-through variants, `guardianAlert`, four `family…` states, ten `senior…` states, `paused`, (the senior's three-button app and its full-screen cards), and `onboarding` / `onboardingResume`, which show setup instead of the tabs. The state applies to every tab. Setup and the senior app have no tab bar, so there you long-press the very top edge of the screen to open the same list.
+In a development build, **long-press the Home tab** to pick where the data comes from: `live` (the backend, when `mobile/.env` is set) or a demo state from this list: healthy, first run, broken forwarding, payment lapse, offline, outage, load error, many calls, quiet today, guardian, quiet, three put-through variants, `guardianAlert`, four `family…` states, ten `senior…` states, `paused`, (the senior's three-button app and its full-screen cards), and `onboarding` / `onboardingResume`, which show setup instead of the tabs. The state applies to every tab. Setup and the senior app have no tab bar, so there you long-press the very top edge of the screen to open the same list.
 
 The same list has **Send sample notifications**, which shows one notification of each level.
 

@@ -9,6 +9,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import {useFocusToken} from '../lib/useFocusToken';
 import {CallDetailScreen} from '../screens/calls/CallDetailScreen';
 import {CallsScreen} from '../screens/calls/CallsScreen';
 
@@ -29,9 +30,11 @@ function ListRoute({
   navigation,
 }: NativeStackScreenProps<CallsStackParams, 'CallsList'>) {
   const {token} = useContext(RefreshContext);
+  // Re-read when the tab is opened too, so a call just handled shows up.
+  const focus = useFocusToken();
   return (
     <CallsScreen
-      refreshToken={token}
+      refreshToken={token + focus}
       onOpenCall={callId => navigation.navigate('CallDetail', {callId})}
     />
   );

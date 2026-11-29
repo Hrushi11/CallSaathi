@@ -26,6 +26,7 @@ import {
   isSenior,
   scenarios,
 } from './api/mock';
+import {createRestClient, restConfigFromEnv} from './api/rest';
 import {ApiClient} from './api/types';
 import {SessionContext} from './lib/session';
 import {RootTabs} from './navigation/RootTabs';
@@ -33,7 +34,13 @@ import {sampleNotifications} from './notifications/content';
 import {setupNotifications, showNotification} from './notifications/system';
 import {ThemeProvider, useTheme} from './theme/ThemeProvider';
 
-type DevMenu = {scenario: Scenario; pick: (s: Scenario) => void};
+/** 'live' is the real backend; every other name is a mock demo state. */
+type Source = 'live' | Scenario;
+type DevMenu = {
+  scenario: Source;
+  pick: (s: Source) => void;
+  live: boolean;
+};
 
 type ShellProps = {
   dev?: DevMenu;
@@ -105,23 +112,25 @@ function Shell({dev, onboarding, senior}: ShellProps) {
               Send sample notifications
             </Text>
           </Pressable>
-          {scenarios.map(s => (
-            <Pressable
-              key={s}
-              testID={`dev-${s}`}
-              accessibilityRole="button"
-              onPress={() => {
-                setMenuOpen(false);
-                dev.pick(s);
-              }}
-              style={{minHeight: 44, justifyContent: 'center'}}>
-              <Text
-                variant="bodyLarge"
-                color={s === dev.scenario ? 'accent' : 'ink'}>
-                {s}
-              </Text>
-            </Pressable>
-          ))}
+          {(dev.live ? (['live', ...scenarios] as Source[]) : scenarios).map(
+            s => (
+              <Pressable
+                key={s}
+                testID={`dev-${s}`}
+                accessibilityRole="button"
+                onPress={() => {
+                  setMenuOpen(false);
+                  dev.pick(s);
+                }}
+                style={{minHeight: 44, justifyContent: 'center'}}>
+                <Text
+                  variant="bodyLarge"
+                  color={s === dev.scenario ? 'accent' : 'ink'}>
+                  {s}
+                </Text>
+              </Pressable>
+            ),
+          )}
         </Sheet>
       ) : null}
     </NavigationContainer>
@@ -139,17 +148,30 @@ type Props = {
 
 export default function App({client, onboarding, senior}: Props) {
   const [fontsReady] = useFonts(fontAssets);
-  const [scenario, setScenario] = useState<Scenario>('healthy');
+  // With mobile/.env pointing at the backend the app starts on real data;
+  // otherwise, and whenever a demo state is picked, it runs on the mock.
+  const rest = useMemo(() => (client ? null : restConfigFromEnv()), [client]);
+  const [scenario, setScenario] = useState<Source>(rest ? 'live' : 'healthy');
 
   // Development only: long-press the Home tab to pick a demo state
   // (healthy, first run, broken forwarding, ...) served by the mock client.
   const dev: DevMenu | undefined =
-    __DEV__ && !client ? {scenario, pick: setScenario} : undefined;
+    __DEV__ && !client
+      ? {scenario, pick: setScenario, live: !!rest}
+      : undefined;
 
-  const api = useMemo(
-    () => client ?? createMockClient(scenario),
-    [client, scenario],
-  );
+  const api = useMemo(() => {
+    if (client) {
+      return client;
+    }
+    if (scenario === 'live' && rest) {
+      return createRestClient({
+        ...rest,
+        fallback: createMockClient('firstRun'),
+      });
+    }
+    return createMockClient(scenario === 'live' ? 'healthy' : scenario);
+  }, [client, rest, scenario]);
 
   // Deleting the account returns to setup. Only the demo can show that yet.
   const session = useMemo(

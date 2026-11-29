@@ -30,8 +30,9 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | B-0 | Go scaffold: one binary, config, content-free logging, health endpoint, lint, CI | **Built** |
 | B-1 | Store: SQLite schema, seed, data access | **Built** |
 | B-2 | Rules engine: decision order and tool authorisation | **Built** |
-| B-3 | Telephony: Exotel Voicebot stream | Next |
-| B-4 to B-7 | AI skeleton, orchestrator, REST API, put-through | Planned |
+| B-3 to B-5 | Telephony, AI and the call loop | **Built differently:** `backend/agent.py` connects Exotel to OpenAI Realtime and asks the Go server what to do (ADR-010) |
+| B-6 | REST API; app on real data | **Built** for Home, Calls and Rules |
+| B-7 | Put-through to the user's mobile | Next |
 | B-0 to B-6 | Backend | Planned |
 
 ## Part A · React Native UI

@@ -24,6 +24,7 @@ An ADR records a decision that was expensive to make and will be expensive to re
 | [ADR-007](#adr-007--deletion-by-crypto-shredding) | Deletion by crypto-shredding | Accepted | 28 Nov 2026 |
 | [ADR-008](#adr-008--go-on-the-call-path-python-only-for-ml) | Go on the call path, Python only for ML | Accepted | 28 Nov 2026 |
 | [ADR-009](#adr-009--react-native-on-expo-for-the-client-ui) | React Native on Expo for the client UI | Accepted | 29 Nov 2026 |
+| [ADR-010](#adr-010--the-prototype-uses-a-speech-to-speech-model) | The prototype uses a speech-to-speech model | Accepted for the prototype | 29 Nov 2026 |
 
 ---
 
@@ -269,3 +270,25 @@ Reopen this record if any of the following becomes true:
 - DESIGN_SPEC's Material 3 guidance applies as visual direction; the components are built from the design tokens, not from Compose.
 
 **Revisit when.** The native Android surface grows to the point where most work is Kotlin, or Expo's development-build workflow cannot host the screening service reliably.
+
+---
+
+## ADR-010 · The prototype uses a speech-to-speech model
+
+**Status:** Accepted for the prototype · 29 November 2026
+**Supersedes, for the prototype only:** ADR-002 (a pipeline rather than speech-to-speech). ADR-002 stands for the product.
+
+**Context.** ADR-002 chose a pipeline of speech recognition, a dialogue model and speech synthesis, because the scam classifier, the rules engine and the audit all need text at every turn. The first working call in this project was made a different way: `backend/agent.py` connects Exotel's audio stream straight to OpenAI's Realtime API, one model that listens and speaks. It works today, sounds natural and handles interruption, and the person building the AI part chose it.
+
+**Decision.** The prototype's voice agent is that speech-to-speech model, in Python. The Go server keeps the store and the rules engine. The agent runs the conversation but decides nothing: it reports what it has learnt (category, urgency, scam signals) to the Go server and does what the rules engine answers.
+
+**Why.** A working call beats a planned one, and the authority model survives the change: the model still only proposes (ADR-003). The model also emits a transcript of both sides, which removes ADR-002's main objection for demo purposes.
+
+**Consequences. Four are departures from the specs and must not be carried into the product unexamined.**
+
+- **Audio leaves India.** Call audio is sent to OpenAI. TECH_SPEC §17 and the privacy position require call content to be stored and processed in Indian regions. Acceptable for a demo with consenting callers; not for real users.
+- **There is no independent scam classifier.** ADR-004 and invariant I4 require a classifier that shares nothing with the dialogue model, so that talking one model round does not defeat both. Here the same model that holds the conversation also flags scams. A caller who manipulates it has defeated both. The Go server's rules still apply to whatever it reports.
+- **The transcript arrives after the speech, not before it.** The rules engine is consulted when the model calls a tool, not on every turn, so a decision can lag what the model has already said.
+- **Latency and cost are OpenAI's.** Audio crosses to OpenAI's region and back; the 900 ms budget in TECH_SPEC §6.3 is not being measured.
+
+**Revisit when.** Any real user's calls are handled; or a pipeline (or an in-region speech-to-speech model with a per-turn transcript) is ready; or the guard is built as a separate service that reads the transcript the agent already saves.
