@@ -230,7 +230,7 @@ export function TeachStep({onDone}: {onDone: () => void}) {
           ? state.text
           : '';
   return (
-    <StepLayout testID="step-teach">
+    <StepLayout testID="step-teach" hasInput={typing}>
       <View style={styles.third}>
         <Text variant="title" align="center" accessibilityRole="header">
           {s.question}
@@ -335,6 +335,7 @@ export function NameStep({onBack, onNext}: NameProps) {
     return (
       <StepLayout
         testID="step-name-ask"
+        hasInput
         onBack={onBack}
         footer={
           <Button
@@ -370,7 +371,7 @@ export function NameStep({onBack, onNext}: NameProps) {
   }
 
   return (
-    <StepLayout testID="step-name" onBack={() => setAsked(false)}>
+    <StepLayout testID="step-name" hasInput onBack={() => setAsked(false)}>
       <Text variant="title" accessibilityRole="header">
         {s.title}
       </Text>

@@ -22,6 +22,8 @@ type Props = {
   footer?: React.ReactNode;
   /** Centre the content vertically (test call, done). */
   centered?: boolean;
+  /** The step has a text field: show the iOS keyboard's Done bar. */
+  hasInput?: boolean;
   testID?: string;
 };
 
@@ -34,6 +36,7 @@ export function StepLayout({
   children,
   footer,
   centered,
+  hasInput,
   testID,
 }: Props) {
   const {colors, metrics} = useTheme();
@@ -80,7 +83,7 @@ export function StepLayout({
           {footer}
         </View>
       ) : null}
-      <KeyboardDone />
+      {hasInput ? <KeyboardDone /> : null}
     </KeyboardAvoidingView>
   );
 }

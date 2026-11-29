@@ -89,6 +89,7 @@ export function VerifyStep({onBack, onVerified}: Props) {
     return (
       <StepLayout
         testID="step-number"
+        hasInput
         onBack={onBack}
         footer={
           <Button
@@ -132,6 +133,7 @@ export function VerifyStep({onBack, onVerified}: Props) {
   return (
     <StepLayout
       testID="step-code"
+      hasInput
       onBack={() => setSent(false)}
       footer={
         expired ? (
