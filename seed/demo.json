@@ -1,0 +1,46 @@
+{
+  "user": {
+    "name": "Rohan",
+    "language": "en",
+    "voice": "en-asha",
+    "mode": "backup"
+  },
+  "contacts": [
+    {
+      "name": "Amma",
+      "relation": "Mother",
+      "groups": ["family"],
+      "priority": true,
+      "numbers": ["+919876500011", "+911122334455"]
+    },
+    {
+      "name": "Priya Sharma",
+      "relation": "Manager",
+      "groups": ["work"],
+      "priority": true,
+      "numbers": ["+919876548832"]
+    },
+    {
+      "name": "Rahul Mehta",
+      "relation": "Friend",
+      "groups": ["friends"],
+      "priority": false,
+      "numbers": ["+919876543210"]
+    },
+    {
+      "name": "Anil Kumar",
+      "relation": "Client",
+      "groups": ["clients"],
+      "priority": false,
+      "numbers": ["+919876511223"]
+    }
+  ],
+  "rules": [
+    {
+      "type": "category_decline",
+      "payload": {"categories": ["sales"]},
+      "sentence": "No loan or credit card calls",
+      "source": "said"
+    }
+  ]
+}
