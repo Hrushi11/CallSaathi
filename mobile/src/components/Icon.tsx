@@ -42,7 +42,8 @@ const paths = {
   clock: ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z', 'M12 7.5V12l3 2'],
   trash: ['M4.5 7h15', 'M9.5 7V4.5h5V7', 'M6.5 7l1 13h9l1-13'],
   undo: ['M8 5 4 9l4 4', 'M4 9h9.5a5.5 5.5 0 0 1 0 11H10'],
-  more: ['M12 5.5v.2', 'M12 11.9v.2', 'M12 18.3v.2'],
+  // Three filled dots, drawn as short round-capped strokes.
+  more: ['M12 5v.01', 'M12 12v.01', 'M12 19v.01'],
   bell: ['M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2Z', 'M10 20.5h4'],
   ban: ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z', 'M6 6l12 12'],
 } as const;
@@ -86,7 +87,7 @@ export function Icon({name, size = 24, color = 'ink', filled}: Props) {
           key={d}
           d={d}
           stroke={c}
-          strokeWidth={2}
+          strokeWidth={name === 'more' ? 3.5 : 2}
           strokeLinecap="round"
           strokeLinejoin="round"
           fill={filled || name === 'play' ? c : 'none'}
