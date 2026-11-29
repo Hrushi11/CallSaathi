@@ -28,13 +28,15 @@ export const seniorScenarios: SeniorScenario[] = [
 ];
 
 // Prompt wording follows DESIGN_SPEC P-46 and P-50 to P-52, with the
-// guardian's name in place of "he" and "him".
+// guardian's name in place of "he" and "him". The consent and 90-day
+// reminder also say that a guardian can listen to a stopped scam call
+// (DECISIONS.md D-07), so what the senior agrees to is what happens.
 const prompts: Partial<Record<SeniorScenario, SeniorPrompt>> = {
   seniorConsent: {
     kind: 'consent',
     id: 'sp-consent',
     title: 'Your son Rohan wants to help protect your phone from scam calls.',
-    body: 'Rohan will be told when a scam call is stopped. Rohan will not hear your calls.',
+    body: 'Rohan will be told when a scam call is stopped, and can listen to that call. Rohan will not hear your other calls.',
   },
   seniorScam: {
     kind: 'scam',
@@ -64,7 +66,7 @@ const prompts: Partial<Record<SeniorScenario, SeniorPrompt>> = {
     id: 'sp-n2',
     icon: 'shield',
     title: 'Rohan can see when a scam call is stopped.',
-    body: 'Rohan cannot hear your calls or see who rang.',
+    body: 'Rohan can listen to a stopped scam call. Rohan cannot hear your other calls or see who rang.',
     primary: {key: 'ok', label: 'All right'},
     secondary: {key: 'stop_sharing', label: 'Stop sharing with Rohan'},
   },

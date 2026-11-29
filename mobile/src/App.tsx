@@ -29,6 +29,8 @@ import {
 import {ApiClient} from './api/types';
 import {SessionContext} from './lib/session';
 import {RootTabs} from './navigation/RootTabs';
+import {sampleNotifications} from './notifications/content';
+import {setupNotifications, showNotification} from './notifications/system';
 import {ThemeProvider, useTheme} from './theme/ThemeProvider';
 
 type DevMenu = {scenario: Scenario; pick: (s: Scenario) => void};
@@ -83,6 +85,26 @@ function Shell({dev, onboarding, senior}: ShellProps) {
           <Text variant="label" color="inkMuted">
             Demo state (development only)
           </Text>
+          <Pressable
+            testID="dev-notifications"
+            accessibilityRole="button"
+            onPress={() => {
+              setMenuOpen(false);
+              setupNotifications()
+                .then(async ok => {
+                  if (ok) {
+                    for (const n of sampleNotifications()) {
+                      await showNotification(n);
+                    }
+                  }
+                })
+                .catch(() => {});
+            }}
+            style={{minHeight: 44, justifyContent: 'center'}}>
+            <Text variant="bodyLarge" color="accent">
+              Send sample notifications
+            </Text>
+          </Pressable>
           {scenarios.map(s => (
             <Pressable
               key={s}

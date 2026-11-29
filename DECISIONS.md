@@ -1,0 +1,93 @@
+# CallSaathi Decisions
+
+29 November 2026 · Neevesh Jain
+
+Decisions taken while building the prototype, where the specs were silent, contradicted each other, or could not be followed as written. Each entry says what had to be decided, what was decided, and why. Architecture-level decisions live in [ADR.md](./ADR.md); this file is for everything smaller.
+
+**Decided by** is either *Neevesh* (you said so) or *Claude* (decided during the build under your instruction to decide and document). Any Claude decision can be reversed; say which.
+
+## Needs a second look
+
+Five of the Claude decisions change something a real user would notice or consent to. Review these first.
+
+| ID | In one line |
+| --- | --- |
+| D-07 | The senior's consent wording now says a guardian can listen to a stopped scam call |
+| D-08 | Copy about people uses their name or "they" instead of "her", "him", "he", "she" |
+| D-15 | The quick-settings tile and home-screen widget are not built |
+| D-12 | "Until tomorrow morning" in Senior mode stops after 12 hours |
+| D-10 | Under-18 users cannot declare themselves; the design's checkbox is kept |
+
+## Product behaviour
+
+| ID | What had to be decided | Decision | Why | Decided by |
+| --- | --- | --- | --- | --- |
+| D-01 | When a render in `designs/` and the DESIGN_SPEC text disagree, which wins? | The text. Renders are the reference for spacing and feel | Several renders show things the prompts explicitly exclude, such as a statistics card on Home | Neevesh |
+| D-02 | Where does "This was wrong" live? P-20 allows two actions per card; US-REC-9 wants it on every card | In the call detail's three-dot menu only | Keeps the card to two actions | Neevesh |
+| D-03 | How does Do Not Disturb start inside the app? DND-1 asks for one tap; no screen draws it | A bell-off icon at the top right of Home, shown only while Saathi is answering normally | Discoverable without adding a fourth element to Home's content | Neevesh |
+| D-04 | May a guardian hear the recording of a stopped scam call? P-43 has "Hear it"; TECH_SPEC §17 forbade recordings | Yes. TECH_SPEC §17 is amended: a link grants the recording of a call ended as a scam, and no other recording | The guardian needs it to judge what to say when they ring their parent | Neevesh |
+| D-05 | May a guardian hear a call that was only *suspicious* (withheld, not ended)? | No. They see the claim only, in the daily summary | D-04 is an exception for confirmed scams; ordinary and uncertain calls stay private (SEN-4) | Claude |
+| D-06 | What does "Hear it" do when there is no recording (retention set to zero, or the caller objected)? | The button is disabled | There is nothing to play, and the rule that a caller's objection is honoured wins over evidence | Claude |
+| D-07 | The consent screen and 90-day reminder tell the senior the guardian "will not hear your calls". After D-04 that is not fully true | Reworded: "Rohan will be told when a scam call is stopped, and can listen to that call. Rohan will not hear your other calls." The reminder is reworded the same way | Consent must describe what actually happens. This departs from the "copy is verbatim" rule on the product's most carefully written screens, so it needs your eye | Claude |
+| D-08 | DESIGN_SPEC copy refers to callers, parents and guardians as "her", "him", "he", "she" | The app uses the person's name or "they": "Send Priya a text", "I'll tell them either way", "Who called Amma", "Stop sharing with Rohan". Text the user spoke themselves is shown as spoken | The app cannot know anyone's pronouns, and a wrong one is a real error in a product about family | Claude |
+| D-09 | No screen collects the user's name, but the greeting needs it ("Rohan's AI assistant") | Setup asks "What should callers call you?" before the pronunciation check | The greeting cannot be built without it | Claude |
+| D-10 | US-ONB-14 wants an under-18 declaration to end setup with an explanation. P-04 draws one "I'm 18 or older" checkbox, which gives no way to declare being under 18 | Kept as designed: the checkbox gates "Agree and continue". No exit screen | The design is explicit; the story's exit screen is unreachable with it. Replacing the checkbox with two choices is the alternative | Claude |
+| D-11 | No screen collects who to protect when inviting a parent | "Set this up for a parent" opens two fields (what you call them, their number) and "Text them a link" | The invite cannot be sent without them | Claude |
+| D-12 | Senior mode offers "Until tomorrow morning" (P-49), which can exceed the 12-hour maximum in DND-8 | It ends at 8 am or after 12 hours, whichever comes first | A hard limit that guards against days of accidental silence beats one button's label | Claude |
+| D-13 | P-48 wants the time in words on a call row but allows only two lines per row, both already used | The time in words ("This morning") is a heading above each group of calls | Keeps rows to two lines and still shows no small timestamps | Claude |
+| D-14 | A scripted reply in the specs says "A caller told Amma's assistant *he* was from the police" | "…*they were* from the police" | Same reason as D-08 | Claude |
+
+## Scope
+
+| ID | What had to be decided | Decision | Why | Decided by |
+| --- | --- | --- | --- | --- |
+| D-15 | P-33 asks for an Android quick-settings tile and a home-screen widget | Not built. They are the only designed surfaces left | Both are native Android components that Expo Go cannot run. They need Kotlin, an Expo development build and an Android device to verify, and they are far more useful once Do Not Disturb talks to a real backend | Claude |
+| D-16 | P-59 asks for four levels of Android notification | Built as far as JavaScript reaches: the four channels (only the scam channel bypasses Do Not Disturb), worded action buttons, and content for every notification type, sent locally. "Send sample notifications" in the demo menu shows them | Real alerts are pushed by the backend; this fixes their wording and behaviour now. Distinct sounds, the exact Android layouts and lock-screen behaviour need the native part | Claude |
+| D-17 | P-60 is three SMS messages | No app screen. The text belongs to the backend's notify service | SMS is sent by the server, not drawn by the app | Claude |
+| D-18 | Help and About appear on the You hub (P-53) but have no design | They open a "not built yet" screen | Nothing to build from | Claude |
+| D-19 | Real OTP by SMS has no free route to Indian numbers | None is sent. Any six digits pass; `000000` is wrong and `999999` is expired | The prototype is for one seeded user | Neevesh, on Claude's recommendation |
+| D-20 | Senior Home: the component spec gives the microphone a 140dp Senior size; P-47 excludes a microphone from senior Home | No microphone on senior Home | P-47 is the later, more specific text, and the screen's rule is "three buttons, nothing else" | Claude |
+
+## Wording written where the specs give none
+
+All of it is marked "Not in the specs" in `mobile/src/strings.ts`. Decided by Claude throughout; change any line freely.
+
+| ID | Where | What was written |
+| --- | --- | --- |
+| D-21 | Calls | The "This was real" confirmation sheet; the report hand-off sheet (number, time, what happened, the 1930 helpline); "Callback offered"; "No calls match that." |
+| D-22 | Rules | A rule made by correcting a call reads "from a call you corrected"; the delete confirmation |
+| D-23 | Setup | The line under each contact-scope choice; what stops working without the microphone, contacts or notifications (only call screening is given); the operator picker; the "Set it by hand" screen; names of setup steps in the resume strip |
+| D-24 | Tasks | "They called you directly", "You stopped this", "Nothing running.", the declined-booking line |
+| D-25 | Family | "This is all I share about Amma's calls." on the scam alert, which US-FAM-4 asks for without wording |
+| D-26 | Settings | The line under each retention choice other than "Don't keep them"; the confirmation before keeping no recordings; two more digest rhythms ("At lunch and at 6 pm", "Once a day, at 6 pm"); three pause lengths (1 week, 2 weeks, 1 month); "Callers need at least one language." |
+| D-27 | Everywhere | Short confirmations in the undo bar after an action, and "I couldn't do that. Try again." |
+
+## Controls added because a screen had no way out or no way in
+
+| ID | What had to be decided | Decision | Why | Decided by |
+| --- | --- | --- | --- | --- |
+| D-28 | The voice overlay and the guardian scam alert are full-screen with no close control | Each has a Close button | An iPhone has no back key, and DESIGN_SPEC says no screen may be a dead end | Claude |
+| D-29 | The iOS number pad has no key to dismiss it | A "Done" bar above the keyboard on screens with a text field | Otherwise the keyboard covers the pinned button | Neevesh |
+| D-30 | "Choose" in the Do Not Disturb sheet has no design | It reveals 3, 4, 6, 8 and 12 hours | Keeps every choice a fixed end time with no picker | Claude |
+| D-31 | The quiet state line has no way to end quiet hours in the app | Tapping it opens "End now" | The designed route is the notification, which is native | Claude |
+| D-32 | Tapping a chip in the booking read-back should "change" it; how is not drawn | It acts like "Change it" and asks again | The simplest reading | Claude |
+| D-33 | Remote editing of a parent's rules | Rules can be switched on and off; adding a contact for them is left to voice | The specs describe adding as a spoken action | Claude |
+
+## Technical
+
+| ID | What had to be decided | Decision | Why | Decided by |
+| --- | --- | --- | --- | --- |
+| D-34 | React Native 0.76.5 (SCAFFOLD.md) or Expo? | Expo SDK 58, React Native 0.88; recorded as ADR-009 | The UI can be checked on a real phone in Expo Go | Neevesh |
+| D-35 | Icons, audio, fonts | `react-native-svg`, `expo-audio`, bundled Inter and Noto Sans | Needed by the designs | Neevesh |
+| D-36 | Libraries added without asking first | `expo-clipboard` (the Copy button in "Set it by hand"), `expo-notifications` (D-16), and React Navigation's stack and tab packages | Each is required by something the specs draw. Say if any should go | Claude |
+| D-37 | The six departures from the specs in SCAFFOLD_PROTOTYPE.md §7 (one Go binary, SQLite, shared-vendor guard, unencrypted local recordings, a US Twilio number, no native Android modules) | Accepted as written for the prototype | They are what makes a one-user demo buildable; each is reversible when the product goes past a demo | Claude |
+| D-38 | How the UI is exercised without a backend | Every screen reads through `mobile/src/api/types.ts`, served by an in-memory mock with named demo states | The REST client can replace the mock without changing a screen | Claude |
+| D-39 | Who builds the AI (speech recognition, speech, dialogue, scam classifier)? | Hrushikesh. The app has interfaces and scripted stand-ins only | — | Neevesh |
+
+## Still open
+
+Nothing blocks the next part. These wait for information the build does not have.
+
+- **Pricing.** Screens say ₹299 a month after 30 free days, as in the design prompts. PRODUCT_SPEC still lists pricing as open.
+- **Sanchar Saathi.** "Report" shows the details and opens the portal's home page. Whether a report can be pre-filled is an open question in TECH_SPEC §27.
+- **Put-through on the handset.** P-34 is built as a screen, but showing who is calling and why before the phone rings needs native incoming-call handling that the screening role alone does not give. See the first question list in the project history.

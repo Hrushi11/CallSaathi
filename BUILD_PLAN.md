@@ -25,8 +25,9 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | UI-6 | Tasks, task confirmation, booking approval, outbound booking, reminders | **Built** |
 | UI-7 | Family: invite, setup mirror, dashboard, guardian scam alert, daily summary, remote edit, ended | **Built** |
 | UI-8 | Senior mode: consent, home, who called, quiet, call family, scam alert, announce a caller, notices | **Built** |
-| UI-9 | Settings | Next |
-| UI-10 | Tile, widget, notifications | Planned |
+| UI-9 | Settings: languages and voice, privacy, forwarding, rhythm, plan, export, delete | **Built** |
+| UI-10 | Notifications | **Built** as far as JavaScript reaches; tile and widget not built (DECISIONS.md D-15, D-16) |
+| B-0 | Go scaffold | Next |
 | B-0 to B-6 | Backend | Planned |
 
 ## Part A · React Native UI
@@ -65,7 +66,9 @@ These need native code, a backend or a later part, and are wired in the part nam
 | The put-through screen is raised by mock data, and Answer and Message only dismiss it | Native incoming-call handling, after B-7 |
 | Do Not Disturb's persistent notification | UI-10 |
 | "Grant" on a rule that needs a permission; "change" contact scope | Kotlin modules, UI-5 |
-| Four You destinations (the settings rows) open a "not built yet" screen | UI-9 |
+| Help and About open a "not built yet" screen | No design exists |
+| In Settings: "Save the file" after an export, "Pay for someone else", "Change plan", "Cancel", and "Write to us" say "not built yet"; pausing does not touch forwarding | Backend, payments (out of prototype scope) |
+| Notifications are sent locally from the demo menu; nothing pushes them | B-6 |
 | Remote editing can switch a parent's rules on and off; adding a contact for them is done by voice | AI part |
 | The guardian's daily-summary notification (P-44) and the scam push | UI-10 |
 | Senior mode: nothing is spoken aloud; "Hear all of them" and "Fix this" say "not built yet"; the full-screen cards are raised by mock data, and answering one only dismisses it | AI part and backend |
@@ -111,11 +114,6 @@ The single Go binary from SCAFFOLD_PROTOTYPE.md §3. Twilio number: **+1 737 221
 
 A real spoken conversation needs Hrushikesh's implementations behind the B-4 interfaces. Until then B-5 is proven by tests on the fakes, and a live call reaches the greeting and voicemail only.
 
-## Open decisions
+## Decisions
 
-| # | Decision | Needed by |
-| --- | --- | --- |
-| 1 | The senior's consent screen and 90-day reminder say the guardian "will not hear your calls" (P-46, P-52). Since 29 Nov a guardian may hear the recording of a stopped scam call, so that sentence is no longer fully true. It should be reworded before any real senior sees it | Before a real senior is onboarded |
-| 2 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
-
-Settled on 29 Nov: `react-native-svg` for icons, `expo-audio` for playback, Inter and Noto Sans bundled, text beats render, and "This was wrong" stays in the call detail's three-dot menu rather than on every card. Do Not Disturb starts from an icon button at the top right of Home (the specs draw no in-app control for it). A guardian may hear the recording of a stopped scam call (decided 29 Nov); this is an exception to TECH_SPEC §17, which the backend's guardian allowlist must include; TECH_SPEC §17 is amended to say so.
+Every decision taken during the build, by you or by Claude, is recorded in [DECISIONS.md](./DECISIONS.md) with its reason. Its first section lists the five that most deserve a second look.
