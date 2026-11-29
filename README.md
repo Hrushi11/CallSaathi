@@ -1,5 +1,7 @@
 # CallSaathi
 
+![IMG](./assets/banner.png)
+
 A voice agent that answers your phone when you can't. It asks the caller what they want in their language, then puts the call through, takes a message, declines it, offers a callback, or ends it as a scam.
 
 This repository is a single-user prototype. Start with these documents:
