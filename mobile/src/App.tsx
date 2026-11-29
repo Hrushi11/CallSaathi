@@ -15,15 +15,22 @@ import {Text} from './components/Text';
 import {UndoProvider} from './components/UndoBar';
 import {VoiceProvider} from './components/VoiceProvider';
 import {IncomingHost} from './screens/live/IncomingHost';
+import {OnboardingFlow} from './screens/onboarding/OnboardingFlow';
 import {fontAssets} from './theme/fonts';
-import {Scenario, createMockClient, scenarios} from './api/mock';
+import {Scenario, createMockClient, isOnboarding, scenarios} from './api/mock';
 import {ApiClient} from './api/types';
 import {RootTabs} from './navigation/RootTabs';
 import {ThemeProvider, useTheme} from './theme/ThemeProvider';
 
 type DevMenu = {scenario: Scenario; pick: (s: Scenario) => void};
 
-function Shell({dev}: {dev?: DevMenu}) {
+type ShellProps = {
+  dev?: DevMenu;
+  /** Show setup instead of the tabs. */
+  onboarding?: {onDone: () => void};
+};
+
+function Shell({dev, onboarding}: ShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const onHomeLongPress = dev ? () => setMenuOpen(true) : undefined;
   const {colors, scheme} = useTheme();
@@ -44,11 +51,15 @@ function Shell({dev}: {dev?: DevMenu}) {
   return (
     <NavigationContainer theme={navTheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <UndoProvider bottomOffset={56}>
-        <VoiceProvider>
-          <RootTabs onHomeLongPress={onHomeLongPress} />
-          <IncomingHost />
-        </VoiceProvider>
+      <UndoProvider bottomOffset={onboarding ? 0 : 56}>
+        {onboarding ? (
+          <OnboardingFlow onDone={onboarding.onDone} />
+        ) : (
+          <VoiceProvider>
+            <RootTabs onHomeLongPress={onHomeLongPress} />
+            <IncomingHost />
+          </VoiceProvider>
+        )}
       </UndoProvider>
       {dev ? (
         <Sheet
@@ -84,9 +95,11 @@ function Shell({dev}: {dev?: DevMenu}) {
 type Props = {
   /** Injected in tests. The app uses the mock client until app-api exists. */
   client?: ApiClient;
+  /** Injected in tests: show setup instead of the tabs. */
+  onboarding?: {onDone: () => void};
 };
 
-export default function App({client}: Props) {
+export default function App({client, onboarding}: Props) {
   const [fontsReady] = useFonts(fontAssets);
   const [scenario, setScenario] = useState<Scenario>('healthy');
 
@@ -109,7 +122,14 @@ export default function App({client}: Props) {
       <ThemeProvider>
         <ApiProvider client={api}>
           <AudioProvider>
-            <Shell dev={dev} />
+            <Shell
+              dev={dev}
+              onboarding={
+                !client && isOnboarding(scenario)
+                  ? {onDone: () => setScenario('firstRun')}
+                  : onboarding
+              }
+            />
           </AudioProvider>
         </ApiProvider>
       </ThemeProvider>

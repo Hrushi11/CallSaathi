@@ -73,10 +73,14 @@ export type VoiceState =
   /** Not understood. The session returns to listening by itself. */
   | {phase: 'error'}
   | {phase: 'refusal'; text: string; reason: string}
+  /** One clarifying question, never two in a row (SET-4). */
+  | {phase: 'choosing'; question: string; options: VoiceOption[]}
   | {phase: 'done'};
 
+export type VoiceOption = {id: string; name: string; number: string};
+
 /** Where the overlay was opened from, as a hint to the agent. */
-export type VoiceIntent = 'home' | 'rules' | 'knows';
+export type VoiceIntent = 'home' | 'rules' | 'knows' | 'setup';
 
 /**
  * One spoken exchange with the agent. The app only renders states and
@@ -88,8 +92,12 @@ export interface VoiceSession {
   stopListening(): void;
   /** Answer a read-back: "Yes, do it" or "No, change it". */
   confirm(yes: boolean): void;
-  /** Start listening again after a refusal. */
+  /** Start listening again after a refusal, or "Say it again". */
   retry(): void;
+  /** Answer a clarifying question by picking one option. */
+  choose(optionId: string): void;
+  /** "Type instead": the same sentence, typed. */
+  sendText(text: string): void;
   /** Stop the agent speaking, or abandon the session. No side effects. */
   close(): void;
 }
@@ -301,4 +309,69 @@ export interface ApiClient {
   answerIncoming(id: string, choice: 'answer' | 'message'): Promise<void>;
 
   openVoiceSession(intent: VoiceIntent): VoiceSession;
+
+  onboarding: OnboardingApi;
+}
+
+export type LanguageCode = 'hi' | 'hinglish' | 'en' | 'ta' | 'bn';
+export type PermissionKind =
+  'microphone' | 'screening' | 'contacts' | 'notifications';
+export type Operator = 'Jio' | 'Airtel' | 'Vi' | 'BSNL';
+/** The three conditional-forwarding settings (ADR-001). */
+export type ForwardCondition = 'busy' | 'no_answer' | 'unreachable';
+export type Sim = {slot: number; operator: Operator; last4: string};
+
+export type OnboardingStep =
+  | 'promise'
+  | 'verify'
+  | 'language'
+  | 'consent'
+  | 'perm_microphone'
+  | 'perm_screening'
+  | 'perm_contacts'
+  | 'perm_notifications'
+  | 'sim'
+  | 'forwarding'
+  | 'test'
+  | 'teach'
+  | 'name'
+  | 'demo'
+  | 'done';
+
+export type ConsentChoices = {
+  contacts: boolean;
+  calendar: boolean;
+  family: boolean;
+  improve: boolean;
+};
+
+/** What setup needs from the backend and from the phone itself. */
+export interface OnboardingApi {
+  /** The step to resume at, when the user left mid-setup (US-ONB-12). */
+  getResume(): Promise<OnboardingStep | null>;
+  saveProgress(step: OnboardingStep): Promise<void>;
+  sendCode(number: string): Promise<void>;
+  verifyCode(code: string): Promise<'ok' | 'wrong' | 'expired'>;
+  setLanguage(code: LanguageCode): Promise<void>;
+  saveConsent(choices: ConsentChoices): Promise<void>;
+  /** Shows the system dialog. Resolves true when granted. */
+  requestPermission(kind: PermissionKind): Promise<boolean>;
+  setContactScope(scope: ContactScope): Promise<void>;
+  getSims(): Promise<Sim[]>;
+  /** Dials the operator's code for one condition. False when it is refused. */
+  activateForwarding(
+    condition: ForwardCondition,
+    operator: Operator,
+  ): Promise<boolean>;
+  /** The exact code to dial by hand for one condition (US-ONB-8). */
+  manualCode(condition: ForwardCondition): string;
+  placeTestCall(
+    operator: Operator,
+  ): Promise<'success' | 'no_forward' | 'timeout'>;
+  setName(name: string): Promise<void>;
+  /** Audio of the agent saying the user's name (SET-11). */
+  namePreview(): AudioRef;
+  /** The greeting callers will hear, and its audio (US-ONB-10). */
+  greeting(name: string): {text: string; audio: AudioRef; durationSec: number};
+  complete(): Promise<void>;
 }

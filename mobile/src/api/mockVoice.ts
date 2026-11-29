@@ -1,4 +1,4 @@
-import {VoiceSession, VoiceState} from './types';
+import {VoiceOption, VoiceSession, VoiceState} from './types';
 
 /** What the scripted stand-in for the agent does in one session. */
 export type VoiceScript =
@@ -6,6 +6,8 @@ export type VoiceScript =
       kind: 'action';
       utterance: string;
       readBack: string[];
+      /** A clarifying question asked once before the read-back. */
+      ask?: {question: string; options: VoiceOption[]};
       apply: () => void | Promise<void>;
       done: string;
     }
@@ -28,6 +30,7 @@ export function createScriptedSession(
   let current = script;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
+  let asked = false;
 
   const emit = (next: VoiceState) => {
     if (closed) {
@@ -45,7 +48,12 @@ export function createScriptedSession(
 
   const respond = () => {
     if (current.kind === 'action') {
-      emit({phase: 'confirming', readBack: current.readBack});
+      if (current.ask && !asked) {
+        asked = true;
+        emit({phase: 'choosing', ...current.ask});
+      } else {
+        emit({phase: 'confirming', readBack: current.readBack});
+      }
     } else if (current.kind === 'question') {
       emit({phase: 'speaking', text: current.answer});
       later(stepMs * 20, () => emit({phase: 'done'}));
@@ -119,7 +127,18 @@ export function createScriptedSession(
         .catch(() => emit({phase: 'error'}));
     },
     retry() {
+      asked = false;
       listen();
+    },
+    choose() {
+      if (state.phase === 'choosing' && current.kind === 'action') {
+        emit({phase: 'confirming', readBack: current.readBack});
+      }
+    },
+    sendText(text) {
+      if (current.kind !== 'unclear' && text.trim()) {
+        think(text.trim());
+      }
     },
     close() {
       if (timer) {

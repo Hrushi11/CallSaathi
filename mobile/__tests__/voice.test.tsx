@@ -25,6 +25,8 @@ function fakeSession() {
     stopListening: jest.fn(),
     confirm: jest.fn(),
     retry: jest.fn(),
+    choose: jest.fn(),
+    sendText: jest.fn(),
     close: jest.fn(),
   };
   const push = (s: VoiceState) => act(async () => listener(s));
@@ -109,6 +111,26 @@ describe('VoiceOverlay (P-19)', () => {
       expect(screen.getByText(n)).toBeTruthy();
     }
     expect(screen.getByText('Rule three')).toBeTruthy();
+  });
+
+  it('choosing: one question, up to four people, and "Say it again"', async () => {
+    const {session, push} = fakeSession();
+    await show(session);
+    await push({
+      phase: 'choosing',
+      question: 'Which one is your manager?',
+      options: [
+        {id: 'a', name: 'Priya Sharma', number: '+919876548832'},
+        {id: 'b', name: 'Priya Nair', number: '+919820011223'},
+      ],
+    });
+    expect(screen.getByText('Which one is your manager?')).toBeTruthy();
+    expect(screen.getByText('+91 98••• 8832')).toBeTruthy();
+    expect(screen.queryByText(/none of these/i)).toBeNull();
+    await fireEvent.press(screen.getByTestId('option-b'));
+    expect(session.choose).toHaveBeenCalledWith('b');
+    await fireEvent.press(screen.getByText('Say it again'));
+    expect(session.retry).toHaveBeenCalledTimes(1);
   });
 
   it('error: one plain line', async () => {

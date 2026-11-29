@@ -8,6 +8,7 @@ import {
   demoRules,
   demoSuggestions,
 } from './mockRules';
+import {createMockOnboarding} from './mockOnboarding';
 import {VoiceScript, createScriptedSession} from './mockVoice';
 import {
   ApiClient,
@@ -42,7 +43,14 @@ export const scenarios = [
   'putThroughUrgent',
   'putThroughOrdinary',
   'putThroughConnect',
+  'onboarding',
+  'onboardingResume',
 ] as const;
+
+/** Scenarios that show setup instead of the tabs. */
+export function isOnboarding(scenario: string): boolean {
+  return scenario === 'onboarding' || scenario === 'onboardingResume';
+}
 export type Scenario = (typeof scenarios)[number];
 
 function todayAt(hour: number, minute: number): string {
@@ -149,6 +157,8 @@ function homeFor(scenario: Scenario): HomeCore {
       };
     case 'firstRun':
     case 'quietToday':
+    case 'onboarding':
+    case 'onboardingResume':
       return {status: {kind: 'answering'}, offline: false, digests: []};
     case 'brokenForwarding':
       return {
@@ -181,6 +191,8 @@ function homeFor(scenario: Scenario): HomeCore {
 function callsFor(scenario: Scenario): CallDetail[] {
   switch (scenario) {
     case 'firstRun':
+    case 'onboarding':
+    case 'onboardingResume':
       return [];
     case 'manyCalls':
       return manyCalls();
@@ -229,7 +241,7 @@ export function createMockClient(
 ): ApiClient {
   const played = new Set<string>();
   const deleted = new Set<string>();
-  const empty = scenario === 'firstRun';
+  const empty = scenario === 'firstRun' || isOnboarding(scenario);
   const failing = scenario === 'loadError';
   // Mutable copies, so a change made on one screen shows on the others.
   let rules = empty ? [] : demoRules();
@@ -556,13 +568,39 @@ export function createMockClient(
         },
         {kind: 'unclear', then: addPriority},
       ];
+      const setup: VoiceScript = {
+        ...threeRules,
+        utterance:
+          'I’m at work 9 to 5. Always put Amma and my manager through. No loans or credit cards',
+        ask: {
+          question: 'Which one is your manager?',
+          options: [
+            {id: 'o1', name: 'Priya Sharma', number: '+919876548832'},
+            {id: 'o2', name: 'Priya Nair', number: '+919820011223'},
+            {id: 'o3', name: 'Anil Kumar', number: '+919876511223'},
+          ],
+        },
+        readBack: [
+          'You’re at work 9 am to 5 pm on weekdays',
+          'Amma always rings your phone',
+          'Your manager always rings your phone',
+          'I’ll decline loan and credit card calls',
+        ],
+      };
       const script =
         intent === 'knows'
           ? whatDoYouKnow
           : intent === 'rules'
             ? threeRules
-            : home[voiceTurn++ % home.length];
+            : intent === 'setup'
+              ? setup
+              : home[voiceTurn++ % home.length];
       return createScriptedSession(script, delayMs === 0 ? 0 : 160);
     },
+
+    onboarding: createMockOnboarding({
+      delayMs,
+      resumeAt: scenario === 'onboardingResume' ? 'forwarding' : null,
+    }),
   };
 }

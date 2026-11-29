@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {VoiceSession, VoiceState} from '../api/types';
+import {VoiceOption, VoiceSession, VoiceState} from '../api/types';
+import {maskNumber} from '../lib/format';
 import {strings} from '../strings';
 import {useTheme} from '../theme/ThemeProvider';
 import {motion} from '../theme/tokens';
@@ -95,7 +96,7 @@ function Dots({color}: {color: string}) {
 }
 
 /** The mic at the centre of the overlay, in its listening, thinking or speaking form. */
-function Orb({
+export function VoiceOrb({
   mode,
   onPress,
   label,
@@ -166,6 +167,123 @@ function Orb({
   );
 }
 
+/**
+ * The read-back as a visual object (US-SET-3): one sentence as a headline,
+ * several as a numbered list under "I heard" (P-11).
+ */
+export function ReadBack({
+  lines,
+  alwaysList,
+}: {
+  lines: string[];
+  alwaysList?: boolean;
+}) {
+  const {colors, metrics} = useTheme();
+  if (lines.length === 1 && !alwaysList) {
+    return (
+      <Text variant="headline" align="center" accessibilityLiveRegion="polite">
+        {lines[0]}
+      </Text>
+    );
+  }
+  return (
+    <View style={styles.stretch} accessibilityLiveRegion="polite">
+      <Text variant="label" color="inkMuted" align="center">
+        {strings.voice.iHeard}
+      </Text>
+      {lines.map((line, i) => (
+        <View
+          key={line}
+          style={[
+            styles.heard,
+            {
+              padding: metrics.cardPadding,
+              borderRadius: metrics.radiusCard,
+              borderColor: colors.hairline,
+              backgroundColor: colors.surface,
+            },
+          ]}>
+          <Text variant="label" color="accent" tabular style={styles.num}>
+            {String(i + 1)}
+          </Text>
+          <Text variant="bodyLarge" style={styles.flex}>
+            {line}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Exactly one clarifying question (P-11): up to four people to pick from,
+ * and "Say it again" instead of a "none of these" row.
+ */
+export function Disambiguation({
+  question,
+  options,
+  onChoose,
+  onSayAgain,
+}: {
+  question: string;
+  options: VoiceOption[];
+  onChoose: (id: string) => void;
+  onSayAgain: () => void;
+}) {
+  const {colors, metrics} = useTheme();
+  return (
+    <View style={styles.stretch}>
+      <Text variant="title" accessibilityRole="header">
+        {question}
+      </Text>
+      <View
+        style={[
+          styles.options,
+          {
+            borderRadius: metrics.radiusCard,
+            borderColor: colors.hairline,
+            backgroundColor: colors.surface,
+          },
+        ]}>
+        {options.slice(0, 4).map((o, i) => (
+          <Pressable
+            key={o.id}
+            testID={`option-${o.id}`}
+            accessibilityRole="button"
+            onPress={() => onChoose(o.id)}
+            style={[
+              styles.option,
+              {
+                paddingHorizontal: metrics.cardPadding,
+                borderTopWidth: i === 0 ? 0 : 1,
+                borderTopColor: colors.hairline,
+              },
+            ]}>
+            <View style={[styles.avatar, {backgroundColor: colors.accentWash}]}>
+              <Text variant="bodyLarge" weight="600" color="accent">
+                {o.name.charAt(0)}
+              </Text>
+            </View>
+            <View style={styles.optionText}>
+              <Text variant="bodyLarge">{o.name}</Text>
+              <Text variant="caption" color="inkMuted" tabular>
+                {maskNumber(o.number)}
+              </Text>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.sayAgain}>
+        <Button
+          kind="text"
+          label={strings.voice.tryAgain}
+          onPress={onSayAgain}
+        />
+      </View>
+    </View>
+  );
+}
+
 type Props = {
   /** The overlay is shown while a session is set. */
   session: VoiceSession | null;
@@ -220,7 +338,7 @@ export function VoiceOverlay({session, onClose}: Props) {
         </Text>
       );
       middle = (
-        <Orb
+        <VoiceOrb
           mode={state.phase}
           label={strings.voice.tapToStop}
           onPress={listening ? () => session.stopListening() : undefined}
@@ -242,7 +360,7 @@ export function VoiceOverlay({session, onClose}: Props) {
           {state.text}
         </Text>
       );
-      middle = <Orb mode="speaking" label={strings.voice.stop} />;
+      middle = <VoiceOrb mode="speaking" label={strings.voice.stop} />;
       bottom = (
         <Pressable
           testID="voice-stop"
@@ -256,41 +374,7 @@ export function VoiceOverlay({session, onClose}: Props) {
       );
       break;
     case 'confirming':
-      top =
-        state.readBack.length === 1 ? (
-          <Text
-            variant="headline"
-            align="center"
-            accessibilityLiveRegion="polite">
-            {state.readBack[0]}
-          </Text>
-        ) : (
-          <View style={styles.stretch}>
-            <Text variant="label" color="inkMuted" align="center">
-              {strings.voice.iHeard}
-            </Text>
-            {state.readBack.map((line, i) => (
-              <View
-                key={line}
-                style={[
-                  styles.heard,
-                  {
-                    padding: metrics.cardPadding,
-                    borderRadius: metrics.radiusCard,
-                    borderColor: colors.hairline,
-                    backgroundColor: colors.surface,
-                  },
-                ]}>
-                <Text variant="label" color="accent" tabular style={styles.num}>
-                  {String(i + 1)}
-                </Text>
-                <Text variant="bodyLarge" style={styles.flex}>
-                  {line}
-                </Text>
-              </View>
-            ))}
-          </View>
-        );
+      top = <ReadBack lines={state.readBack} />;
       bottom = (
         <View style={styles.stretch}>
           <Button
@@ -308,6 +392,16 @@ export function VoiceOverlay({session, onClose}: Props) {
         </View>
       );
       break;
+    case 'choosing':
+      top = (
+        <Disambiguation
+          question={state.question}
+          options={state.options}
+          onChoose={id => session.choose(id)}
+          onSayAgain={() => session.retry()}
+        />
+      );
+      break;
     case 'error':
       top = (
         <Text
@@ -318,7 +412,7 @@ export function VoiceOverlay({session, onClose}: Props) {
           {strings.voice.error}
         </Text>
       );
-      middle = <Orb mode="listening" label={strings.voice.tapToStop} />;
+      middle = <VoiceOrb mode="listening" label={strings.voice.tapToStop} />;
       break;
     case 'refusal':
       top = (
@@ -423,5 +517,16 @@ const styles = StyleSheet.create({
   heard: {flexDirection: 'row', marginTop: 8, borderWidth: 1},
   num: {width: 20, marginTop: 4},
   gap: {height: 8},
+  options: {marginTop: 16, borderWidth: 1, overflow: 'hidden'},
+  option: {minHeight: 72, flexDirection: 'row', alignItems: 'center'},
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionText: {flex: 1, marginLeft: 12},
+  sayAgain: {marginTop: 8, alignItems: 'flex-start', marginLeft: -12},
   reason: {marginTop: 6},
 });

@@ -21,8 +21,9 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | UI-2 | Calls: list, detail, correction sheet, undo bar | **Built** |
 | UI-3 | Rules, You hub, People, Blocked, What Saathi knows, suggestion cards | **Built** |
 | UI-4 | Voice overlay, guardian Home card, Do Not Disturb, put-through screen | **Built** |
-| UI-5 | Onboarding | Next |
-| UI-6 to UI-10 | Remaining screens | Planned |
+| UI-5 | Onboarding: promise to "You're set up" | **Built** |
+| UI-6 | Tasks, bookings, reminders | Next |
+| UI-7 to UI-10 | Remaining screens | Planned |
 | B-0 to B-6 | Backend | Planned |
 
 ## Part A · React Native UI
@@ -63,7 +64,9 @@ These need native code, a backend or a later part, and are wired in the part nam
 | "Change" the time on a suggested reminder | UI-6 |
 | Seven You destinations (Tasks, Reminders, Family, and the settings) open a "not built yet" screen | UI-6, UI-7, UI-9 |
 | Microphone capture and live transcript | AI part |
-| Permission dialogs, screening role, forwarding codes, test call | Kotlin modules in an Expo development build, after B-6 |
+| Setup's phone-side steps are simulated: no SMS code is sent, "Allow" shows no system dialog, no forwarding code is dialled, no test call is placed | Kotlin modules in an Expo development build and the backend, after B-6 |
+| "Show me how" (Wi-Fi calling) and "Change my voice" in setup | UI-9 |
+| The under-18 exit screen (US-ONB-14): the design uses a checkbox, which leaves no way to declare being under 18 | Needs a design decision |
 | Sanchar Saathi report: opens the portal, details are not sent to it | Open question in TECH_SPEC §27 |
 | Payment sheet | Out of prototype scope |
 | Real data | B-6 |
@@ -77,6 +80,7 @@ Review these in `mobile/src/strings.ts`; each is marked there with a "Not in the
 - People: the three confirmations after a long-press action.
 - What Saathi knows: the empty line and "Deleted".
 - Suggested reminder: "Reminder saved".
+- Setup: a screen asking for the user's name (no screen in the specs collects it, but the greeting needs it), the lines under the three contact-scope choices, the "what stops working" lists for microphone, contacts and notifications, the operator picker, the "Set it by hand" screen, the typed-rules field, and the step names in the resume strip other than "call forwarding".
 - Voice overlay: a "Close" button and "Say it again" after a refusal.
 - Do Not Disturb: the durations behind "Choose" (3, 4, 6, 8, 12 hours), and "End now" in a sheet opened from the quiet state line.
 - Guardian card: "Help Amma fix it" uses the parent's name where DESIGN_SPEC says "Help her fix it", so the app does not assume a pronoun.

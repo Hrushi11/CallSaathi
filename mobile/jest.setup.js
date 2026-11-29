@@ -23,3 +23,7 @@ jest.mock('expo-audio', () => {
     useAudioPlayerStatus: () => ({playing: false, currentTime: 0, duration: 0}),
   };
 });
+
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn(() => Promise.resolve(true)),
+}));
