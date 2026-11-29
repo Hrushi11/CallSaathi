@@ -112,7 +112,6 @@ A real spoken conversation needs Hrushikesh's implementations behind the B-4 int
 
 | # | Decision | Needed by |
 | --- | --- | --- |
-| 1 | May a guardian hear the recording of a stopped scam call? P-43 has a "Hear it" button, and it is built; TECH_SPEC §17 says a family link never grants recordings. "What they said" shows only the claim and the ask | B-6 |
-| 2 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
+| 1 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
 
-Settled on 29 Nov: `react-native-svg` for icons, `expo-audio` for playback, Inter and Noto Sans bundled, text beats render, and "This was wrong" stays in the call detail's three-dot menu rather than on every card. Do Not Disturb starts from an icon button at the top right of Home (the specs draw no in-app control for it).
+Settled on 29 Nov: `react-native-svg` for icons, `expo-audio` for playback, Inter and Noto Sans bundled, text beats render, and "This was wrong" stays in the call detail's three-dot menu rather than on every card. Do Not Disturb starts from an icon button at the top right of Home (the specs draw no in-app control for it). A guardian may hear the recording of a stopped scam call (decided 29 Nov); this is an exception to TECH_SPEC §17, which the backend's guardian allowlist must include and §17 should be amended to state.
