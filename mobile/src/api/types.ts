@@ -548,7 +548,7 @@ export type SeniorData = {
   prompt: SeniorPrompt | null;
 };
 
-export type LanguageCode = 'hi' | 'hinglish' | 'en' | 'ta' | 'bn';
+export type LanguageCode = 'hi' | 'hinglish' | 'en';
 export type PermissionKind =
   'microphone' | 'screening' | 'contacts' | 'notifications';
 export type Operator = 'Jio' | 'Airtel' | 'Vi' | 'BSNL';

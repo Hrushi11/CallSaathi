@@ -176,16 +176,18 @@ describe('VerifyStep (P-02)', () => {
 });
 
 describe('LanguageStep (P-03)', () => {
-  it('shows five languages in their own scripts and needs a choice', async () => {
+  it('shows the three languages in their own scripts and needs a choice', async () => {
     const onNext = jest.fn();
     await renderScreen(<LanguageStep onNext={onNext} />, client());
-    for (const name of ['हिन्दी', 'Hinglish', 'English', 'தமிழ்', 'বাংলা']) {
+    for (const name of ['हिन्दी', 'Hinglish', 'English']) {
       expect(screen.getByText(name)).toBeTruthy();
     }
     expect(disabled('language-next')).toBe(true);
-    await fireEvent.press(screen.getByTestId('lang-ta'));
+    expect(screen.queryByText('தமிழ்')).toBeNull();
+    expect(screen.queryByText('বাংলা')).toBeNull();
+    await fireEvent.press(screen.getByTestId('lang-hi'));
     await fireEvent.press(screen.getByTestId('language-next'));
-    expect(onNext).toHaveBeenCalledWith('ta');
+    expect(onNext).toHaveBeenCalledWith('hi');
   });
 });
 

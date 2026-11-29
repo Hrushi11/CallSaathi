@@ -776,6 +776,11 @@ export const strings = {
       whatCallersHear: 'What callers hear',
       // Not in the specs.
       keepOne: 'Callers need at least one language.',
+      yourName: 'Your name',
+      nameNotSet: 'Not set',
+      nameTitle: 'What should callers call you?',
+      namePlaceholder: 'Your first name',
+      save: 'Save',
     },
     privacy: {
       keepRecordings: 'Keep recordings for',

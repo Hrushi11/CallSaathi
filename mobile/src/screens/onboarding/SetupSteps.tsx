@@ -21,8 +21,6 @@ const languages: {code: LanguageCode; own: string; english: string}[] = [
   {code: 'hi', own: 'हिन्दी', english: 'Hindi'},
   {code: 'hinglish', own: 'Hinglish', english: 'Hindi and English mixed'},
   {code: 'en', own: 'English', english: 'Indian English'},
-  {code: 'ta', own: 'தமிழ்', english: 'Tamil'},
-  {code: 'bn', own: 'বাংলা', english: 'Bengali'},
 ];
 
 function LanguageRow({

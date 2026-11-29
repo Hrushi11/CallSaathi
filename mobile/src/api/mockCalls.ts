@@ -117,7 +117,7 @@ export function demoCalls(): CallDetail[] {
       gist: 'Asks if you can come at 10 tomorrow morning',
       durationSec: 26,
       audio: sample,
-      language: {own: 'தமிழ்', english: 'Tamil'},
+      language: {own: 'हिन्दी', english: 'Hindi'},
       message: {
         who: 'Lakshmi Iyer',
         body: 'Asks if you can come at 10 tomorrow morning',
@@ -128,7 +128,7 @@ export function demoCalls(): CallDetail[] {
           speaker: 'agent',
           segments: [
             say(
-              'வணக்கம், நான் ரோஹனின் AI உதவியாளர். இந்த அழைப்பு பதிவு செய்யப்படுகிறது. என்ன விஷயமாக அழைக்கிறீர்கள்?',
+              'नमस्ते, मैं रोहन की AI सहायक हूँ। यह कॉल रिकॉर्ड हो रही है। आप किस बारे में कॉल कर रहे हैं?',
             ),
           ],
         },
@@ -136,7 +136,7 @@ export function demoCalls(): CallDetail[] {
           speaker: 'caller',
           segments: [
             say(
-              'நான் லக்ஷ்மி பேசுகிறேன். நாளை காலை பத்து மணிக்கு வர முடியுமா என்று கேட்க அழைத்தேன்.',
+              'मैं लक्ष्मी बोल रही हूँ। यह पूछने के लिए कॉल किया कि क्या आप कल सुबह दस बजे आ सकते हैं।',
             ),
           ],
         },

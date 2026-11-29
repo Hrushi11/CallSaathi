@@ -166,7 +166,7 @@ describe('CallDetailScreen: languages (P-24)', () => {
     expect(
       screen.getByText('I’ve kept their own words and voice.'),
     ).toBeTruthy();
-    expect(screen.getByText(/லக்ஷ்மி/)).toBeTruthy();
+    expect(screen.getByText(/लक्ष्मी/)).toBeTruthy();
     expect(screen.queryByText('The message')).toBeNull();
   });
 

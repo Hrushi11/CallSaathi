@@ -41,7 +41,7 @@ describe('CallsScreen', () => {
     expect(
       screen.getByText('Handled by voicemail — the service was down'),
     ).toBeTruthy();
-    expect(screen.getByText('தமிழ்')).toBeTruthy();
+    expect(screen.getByText('हिन्दी')).toBeTruthy();
     expect(screen.queryByTestId('calls-search')).toBeNull();
   });
 

@@ -125,8 +125,10 @@ func seed(ctx context.Context, log *slog.Logger, db *store.Store, cfg config.Con
 	if err != nil {
 		return err
 	}
-	// The user's own number is not configured here: the app sends it
-	// when the user enters it in setup.
+	// Neither the user's name nor their number is configured here. The
+	// app sends both: the number from the verify step, the name from "What
+	// should callers call you?". Until then the agent names nobody.
+	data.User.Name = ""
 	seeded, err := db.SeedIfEmpty(ctx, data, "", cfg.AgentNumber, time.Now())
 	if err != nil {
 		return err

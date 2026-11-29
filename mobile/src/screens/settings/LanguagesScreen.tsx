@@ -1,8 +1,9 @@
 import React, {useState} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {Pressable, StyleSheet, TextInput, View} from 'react-native';
 import {useApi} from '../../api/ApiProvider';
 import {LanguageCode, Voice} from '../../api/types';
 import {usePlayback} from '../../components/AudioProvider';
+import {Button} from '../../components/Button';
 import {Icon} from '../../components/Icon';
 import {Player} from '../../components/Player';
 import {
@@ -75,6 +76,10 @@ export function LanguagesScreen({onBack}: {onBack: () => void}) {
   const notify = useUndoBar();
   const {state, save, reload} = useSettings();
   const [picking, setPicking] = useState(false);
+  // The name callers hear. It is the user's to set, here or in setup.
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const {colors} = useTheme();
   return (
     <SettingsFrame
       title={strings.you.languages}
@@ -142,7 +147,21 @@ export function LanguagesScreen({onBack}: {onBack: () => void}) {
             </Text>
 
             <SectionLabel>{s.whatCallersHear}</SectionLabel>
-            <Text variant="bodyLarge">{`“${greeting.text}”`}</Text>
+            <Group>
+              <Row
+                testID="name-row"
+                first
+                label={s.yourName}
+                value={settings.userName || s.nameNotSet}
+                onPress={() => {
+                  setName(settings.userName);
+                  setNaming(true);
+                }}
+              />
+            </Group>
+            <Text variant="bodyLarge" style={styles.note}>
+              {`“${greeting.text}”`}
+            </Text>
             <View style={styles.note}>
               <Player
                 id="settings-greeting"
@@ -151,6 +170,42 @@ export function LanguagesScreen({onBack}: {onBack: () => void}) {
                 size="large"
               />
             </View>
+
+            <Sheet
+              visible={naming}
+              onClose={() => setNaming(false)}
+              testID="name-sheet">
+              <Text variant="headline">{s.nameTitle}</Text>
+              <TextInput
+                testID="name-input"
+                accessibilityLabel={s.namePlaceholder}
+                placeholder={s.namePlaceholder}
+                placeholderTextColor={colors.inkFaint}
+                value={name}
+                onChangeText={setName}
+                autoFocus
+                autoCapitalize="words"
+                autoCorrect={false}
+                maxLength={40}
+                style={[
+                  styles.nameInput,
+                  {
+                    color: colors.ink,
+                    borderColor: colors.hairline,
+                    backgroundColor: colors.surfaceSunken,
+                  },
+                ]}
+              />
+              <Button
+                testID="name-save"
+                label={s.save}
+                disabled={name.trim() === ''}
+                onPress={() => {
+                  setNaming(false);
+                  save({userName: name.trim()});
+                }}
+              />
+            </Sheet>
 
             <Sheet
               visible={picking}
@@ -199,4 +254,13 @@ const styles = StyleSheet.create({
   play: {width: 56, height: 56, alignItems: 'center', justifyContent: 'center'},
   note: {marginTop: 8},
   pick: {minHeight: 64, flexDirection: 'row', alignItems: 'center'},
+  nameInput: {
+    height: 56,
+    marginTop: 16,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderRadius: 12,
+    fontSize: 17,
+  },
 });

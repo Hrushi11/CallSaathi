@@ -127,16 +127,16 @@ describe('filterCalls', () => {
 
 describe('script', () => {
   it('detects the script of a string', () => {
-    expect(scriptOf('Original (Tamil)')).toBe('latin');
-    expect(scriptOf('தமிழ்')).toBe('tamil');
+    expect(scriptOf('Original (Hindi)')).toBe('latin');
     expect(scriptOf('हिन्दी')).toBe('devanagari');
-    expect(scriptOf('বাংলা')).toBe('bengali');
-    expect(scriptOf('நான் AI உதவியாளர்')).toBe('tamil');
+    expect(scriptOf('मैं AI सहायक हूँ')).toBe('devanagari');
   });
 
   it('gives Indian scripts their Noto family and 2dp more leading', () => {
     expect(fontFamily('latin', '600')).toBe('Inter_600SemiBold');
-    expect(fontFamily('tamil', '400')).toBe('NotoSansTamil_400Regular');
+    expect(fontFamily('devanagari', '400')).toBe(
+      'NotoSansDevanagari_400Regular',
+    );
     expect(extraLeading('latin')).toBe(0);
     expect(extraLeading('devanagari')).toBe(2);
   });

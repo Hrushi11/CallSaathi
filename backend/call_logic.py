@@ -201,7 +201,7 @@ def build_instructions(user_name: str, caller: dict | None, now: str = "",
                        expected: list | None = None) -> str:
     """The standing instructions for one call. The caller's own words never
     go in here: this is the only place the agent's permissions are set."""
-    user = user_name or "the person you called"
+    user = user_name or "the owner of this phone"
     known = ""
     if caller and caller.get("known"):
         relation = f" ({caller['relation']})" if caller.get("relation") else ""
@@ -259,7 +259,13 @@ def bounced_instruction(user_name: str) -> str:
 
 
 def greeting_instruction(user_name: str) -> str:
-    user = user_name or "the owner of this number"
+    if not user_name:
+        # The app has not told us the owner's name yet: name nobody.
+        return (
+            "Greet the caller with exactly this, in one breath: \"Hello, this is an AI assistant "
+            "answering this phone on a recorded line. May I know what this is about?\""
+        )
+    user = user_name
     return (
         f"Greet the caller with exactly this, in one breath: \"Hello, I'm {user}'s AI assistant "
         "on a recorded line. May I know what this is about?\""

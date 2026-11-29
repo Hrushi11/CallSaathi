@@ -88,7 +88,7 @@ func toCallJSON(c store.Call) callJSON {
 }
 
 var languageNames = map[string]string{
-	"hi": "Hindi", "hinglish": "Hinglish", "en": "English", "ta": "Tamil", "bn": "Bengali",
+	"hi": "Hindi", "hinglish": "Hinglish", "en": "English",
 }
 
 func (a *API) calls(w http.ResponseWriter, r *http.Request) {

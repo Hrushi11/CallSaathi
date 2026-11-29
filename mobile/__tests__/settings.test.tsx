@@ -34,12 +34,23 @@ describe('LanguagesScreen (P-54)', () => {
     expect(await screen.findByText('I speak to you in')).toBeTruthy();
     expect(screen.getByText('Callers may speak')).toBeTruthy();
     expect(value('caller-hi')).toBe(true);
-    expect(value('caller-ta')).toBe(false);
-    await fireEvent(screen.getByTestId('caller-ta'), 'valueChange', true);
+    expect(screen.queryByTestId('caller-ta')).toBeNull();
+    expect(screen.queryByTestId('caller-bn')).toBeNull();
+    await fireEvent(screen.getByTestId('caller-en'), 'valueChange', false);
     expect(update).toHaveBeenCalledWith({
-      callerLanguages: ['hi', 'hinglish', 'en', 'ta'],
+      callerLanguages: ['hi', 'hinglish'],
     });
     expect(update.mock.calls[0][0]).not.toHaveProperty('language');
+  });
+
+  it('lets me set the name callers hear', async () => {
+    const c = client();
+    const update = jest.spyOn(c, 'updateSettings');
+    await renderScreen(<LanguagesScreen onBack={jest.fn()} />, c);
+    await fireEvent.press(await screen.findByTestId('name-row'));
+    await fireEvent.changeText(screen.getByTestId('name-input'), ' Neevesh ');
+    await fireEvent.press(screen.getByTestId('name-save'));
+    expect(update).toHaveBeenCalledWith({userName: 'Neevesh'});
   });
 
   it('will not let the last caller language be switched off', async () => {

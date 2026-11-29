@@ -219,6 +219,21 @@ export function createRestClient({
       }
       return result;
     },
+    // The greeting as the agent really says it, spoken in the chosen
+    // voice. With no name set yet it names nobody.
+    greeting(name) {
+      const text = name
+        ? `Hello, I’m ${name}’s AI assistant on a recorded line. May I know what this is about?`
+        : 'Hello, this is an AI assistant answering this phone on a recorded line. May I know what this is about?';
+      return {
+        text,
+        audio: {
+          uri: `${root}/v1/voice/speak?text=${id(text)}`,
+          headers: auth,
+        },
+        durationSec: 5,
+      };
+    },
     setLanguage: code =>
       request<void>('PATCH', '/v1/settings', {language: code}),
     setName: name => request<void>('PATCH', '/v1/settings', {userName: name}),

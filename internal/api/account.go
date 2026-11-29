@@ -481,7 +481,7 @@ var writableSettings = []string{
 	"audioRetention", "transcriptRetention", "choices", "rhythm", "paused",
 }
 
-var languages = map[string]bool{"hi": true, "hinglish": true, "en": true, "ta": true, "bn": true}
+var languages = map[string]bool{"hi": true, "hinglish": true, "en": true}
 
 func (a *API) patchSettings(w http.ResponseWriter, r *http.Request) {
 	var patch map[string]json.RawMessage

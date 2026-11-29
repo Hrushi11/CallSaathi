@@ -19,6 +19,7 @@ from call_logic import (
     SaathiAPI,
     build_instructions,
     clean_claim,
+    greeting_instruction,
     instruction_for,
     upsample_8k_to_24k,
 )
@@ -118,6 +119,12 @@ class InstructionsTest(unittest.TestCase):
         for must in ("Rohan's AI assistant", "AI assistant if anyone asks", "at most two follow-up",
                      "OTP", "Never say where Rohan is", "call the `decide` tool"):
             self.assertIn(must, text)
+
+    def test_with_no_name_from_the_app_the_greeting_names_nobody(self):
+        text = greeting_instruction("")
+        self.assertIn("this is an AI assistant answering this phone", text)
+        self.assertNotIn("Rohan", text)
+        self.assertIn("Neevesh's AI assistant", greeting_instruction("Neevesh"))
 
     def test_a_saved_caller_may_be_greeted_by_name(self):
         text = build_instructions("Rohan", {"known": True, "name": "Rahul Mehta", "relation": "Friend"})

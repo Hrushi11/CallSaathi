@@ -291,6 +291,19 @@ describe('REST client', () => {
     expect(calls[0].body).toBe('{"number":"+919876543210"}');
   });
 
+  it('the greeting uses the name from the app, and names nobody without one', async () => {
+    const {api} = client({});
+    expect(api.onboarding.greeting('Neevesh').text).toContain(
+      'I’m Neevesh’s AI assistant',
+    );
+    const unnamed = api.onboarding.greeting('');
+    expect(unnamed.text).toContain('this is an AI assistant answering');
+    expect(unnamed.text).not.toContain('Rohan');
+    expect(unnamed.audio).toMatchObject({
+      headers: {Authorization: 'Bearer app-secret'},
+    });
+  });
+
   it('says a call is being put through, and passes the answer on', async () => {
     const {api, calls} = client({
       [`GET ${base}/v1/incoming`]: {json: {id: 'c9', name: 'Amma'}},
