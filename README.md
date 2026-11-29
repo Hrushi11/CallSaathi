@@ -4,18 +4,6 @@
 
 A voice agent that answers your phone when you can't. It asks the caller what they want in their language, then puts the call through, takes a message, declines it, offers a callback, or ends it as a scam.
 
-This repository is a single-user prototype. Start with these documents:
-
-| Document | What it covers |
-| --- | --- |
-| [PRODUCT_SPEC.md](./PRODUCT_SPEC.md) | What the product does and why |
-| [UX_SPEC.md](./UX_SPEC.md) | The 229 user stories |
-| [DESIGN_SPEC.md](./DESIGN_SPEC.md) | Tokens, components and the 60 screens; renders are in `designs/` |
-| [TECH_SPEC.md](./TECH_SPEC.md), [ADR.md](./ADR.md) | Architecture and the decisions behind it |
-| [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) | The cut-down stack for the prototype |
-| [BUILD_PLAN.md](./BUILD_PLAN.md) | The parts, their order and their status |
-| [DECISIONS.md](./DECISIONS.md) | Decisions taken during the build, and why |
-
 ## What is built
 
 - **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, the You tab with People, Blocked numbers and What Saathi knows, the voice overlay, Do Not Disturb, the guardian card, the put-through screen, setup (onboarding), Tasks, bookings and Reminders, Family (the guardian's side), Senior mode, and Settings. Of the designed surfaces, only the Android quick-settings tile and home-screen widget are not built. With `mobile/.env` set it runs on the real backend for Home, Calls (with recordings), Rules, People, Blocked numbers, Do Not Disturb, Settings, export and account deletion; everything else still shows demo or empty data.
@@ -23,6 +11,8 @@ This repository is a single-user prototype. Start with these documents:
 - **Voice agent** (`backend/`, Python): answers calls from Exotel using OpenAI's Realtime API, asks the Go server what to do with each call, and saves the transcript, the recording and the outcome.
 - **AI** (`internal/ai/`, Go): Deepgram recognises what you say to Saathi in the app; OpenAI turns it into proposed rules, checks each caller turn for scam signals beside the conversation, and speaks read-backs and the digest. The model only proposes; the server checks, reads back and applies on a yes. `go test -tags live -v ./internal/ai/` runs it against the real services.
 - **Wired together:** a call to 020 4856 5367 is answered by the agent and shows up in the app's Home, Calls and Rules. A correction made in the app changes how the next call from that number is handled.
+
+![IMG](./assets/feature_banner.png)
 
 ## Running the whole thing
 
