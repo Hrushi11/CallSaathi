@@ -1,0 +1,14 @@
+{
+  "name": "callsaathi-forwarding-poc",
+  "private": true,
+  "type": "module",
+  "description": "POC: a forwarded call reaches a Twilio number and an OpenAI Realtime agent answers it.",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "smoke": "node --env-file-if-exists=.env smoke.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

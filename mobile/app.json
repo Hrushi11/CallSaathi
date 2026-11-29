@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "CallSaathi",
+    "slug": "callsaathi",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.callsaathi"
+    },
+    "android": {
+      "package": "com.callsaathi",
+      "adaptiveIcon": {
+        "backgroundColor": "#FBFBF9",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": ["expo-audio", "expo-font", "expo-asset"]
+  }
+}
