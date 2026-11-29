@@ -20,6 +20,7 @@ import asyncio
 import json
 import os
 import sys
+from http import HTTPStatus
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -114,8 +115,25 @@ async def handle_call(exotel):
         print("=== Call ended ===")
 
 
+def plain_http(connection, request):
+    """Answer an ordinary web request instead of failing the handshake.
+
+    A browser, or anything else that opens the tunnel address over https,
+    is not a call. Say so and carry on; only wss:// requests become calls.
+    """
+    if "websocket" not in request.headers.get("Upgrade", "").lower():
+        print(f"[http] plain request for {request.path}: not a call (Exotel must use wss://<tunnel-host>/ws)")
+        return connection.respond(
+            HTTPStatus.OK,
+            "CallSaathi agent is running. Calls connect here over wss://.\n",
+        )
+    return None
+
+
 async def main():
-    async with serve(handle_call, "0.0.0.0", PORT, max_size=None):
+    async with serve(
+        handle_call, "0.0.0.0", PORT, max_size=None, process_request=plain_http
+    ):
         print(f"CallSaathi agent listening on port {PORT}")
         print(f"  tunnel:  cloudflared tunnel --url http://localhost:{PORT}")
         print(f"  rules:   {API.base_url} ({'token set' if API.token else 'NO AGENT_API_TOKEN: calls will not be saved'})")
