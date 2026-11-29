@@ -17,8 +17,15 @@ import {VoiceProvider} from './components/VoiceProvider';
 import {GuardianAlertHost} from './screens/family/GuardianAlert';
 import {IncomingHost} from './screens/live/IncomingHost';
 import {OnboardingFlow} from './screens/onboarding/OnboardingFlow';
+import {SeniorApp} from './screens/senior/SeniorApp';
 import {fontAssets} from './theme/fonts';
-import {Scenario, createMockClient, isOnboarding, scenarios} from './api/mock';
+import {
+  Scenario,
+  createMockClient,
+  isOnboarding,
+  isSenior,
+  scenarios,
+} from './api/mock';
 import {ApiClient} from './api/types';
 import {RootTabs} from './navigation/RootTabs';
 import {ThemeProvider, useTheme} from './theme/ThemeProvider';
@@ -29,9 +36,11 @@ type ShellProps = {
   dev?: DevMenu;
   /** Show setup instead of the tabs. */
   onboarding?: {onDone: () => void};
+  /** Show the senior's three-button app instead of the tabs. */
+  senior?: boolean;
 };
 
-function Shell({dev, onboarding}: ShellProps) {
+function Shell({dev, onboarding, senior}: ShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const onHomeLongPress = dev ? () => setMenuOpen(true) : undefined;
   const {colors, scheme} = useTheme();
@@ -52,9 +61,11 @@ function Shell({dev, onboarding}: ShellProps) {
   return (
     <NavigationContainer theme={navTheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <UndoProvider bottomOffset={onboarding ? 0 : 56}>
+      <UndoProvider bottomOffset={onboarding || senior ? 0 : 56}>
         {onboarding ? (
           <OnboardingFlow onDone={onboarding.onDone} />
+        ) : senior ? (
+          <SeniorApp />
         ) : (
           <VoiceProvider>
             <RootTabs onHomeLongPress={onHomeLongPress} />
@@ -99,9 +110,11 @@ type Props = {
   client?: ApiClient;
   /** Injected in tests: show setup instead of the tabs. */
   onboarding?: {onDone: () => void};
+  /** Injected in tests: show the senior's app. */
+  senior?: boolean;
 };
 
-export default function App({client, onboarding}: Props) {
+export default function App({client, onboarding, senior}: Props) {
   const [fontsReady] = useFonts(fontAssets);
   const [scenario, setScenario] = useState<Scenario>('healthy');
 
@@ -115,17 +128,20 @@ export default function App({client, onboarding}: Props) {
     [client, scenario],
   );
 
+  const seniorMode = senior ?? (!client && isSenior(scenario));
+
   if (!fontsReady) {
     return null;
   }
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
+      <ThemeProvider scale={seniorMode ? 'senior' : 'default'}>
         <ApiProvider client={api}>
           <AudioProvider>
             <Shell
               dev={dev}
+              senior={seniorMode}
               onboarding={
                 !client && isOnboarding(scenario)
                   ? {onDone: () => setScenario('firstRun')}

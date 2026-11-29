@@ -502,7 +502,7 @@ The red-team suite is a release gate, not an audit. It covers: callers instructi
 
 **The caller's consent.** The greeting states "AI assistant" and "recorded line" before the caller speaks. A caller who objects has no audio retained for that call; the message is taken as text and the call record is marked accordingly.
 
-**Guardian minimisation.** A family link grants scam alerts and daily counts. It does not grant transcripts, recordings, caller identities or location. This is enforced in `consent` and `app-api` as a field-level allowlist, not as a UI omission — a guardian calling the API directly must receive the same restricted view.
+**Guardian minimisation.** A family link grants scam alerts, daily counts, and the recording of a call that was ended as a scam. It does not grant transcripts, recordings of any other call, caller identities or location. This is enforced in `consent` and `app-api` as a field-level allowlist, not as a UI omission — a guardian calling the API directly must receive the same restricted view.
 
 ## 18 · Reliability
 

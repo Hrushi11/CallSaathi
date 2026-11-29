@@ -15,6 +15,7 @@ import {
   demoFamilyRules,
 } from './mockFamily';
 import {createMockOnboarding} from './mockOnboarding';
+import {SeniorScenario, demoSenior, seniorScenarios} from './mockSenior';
 import {demoBookings, demoSavedReminders, demoTasks} from './mockTasks';
 import {VoiceScript, createScriptedSession} from './mockVoice';
 import {
@@ -57,7 +58,22 @@ export const scenarios = [
   'familySetup',
   'familyStalled',
   'familyEnded',
+  'senior',
+  'seniorBroken',
+  'seniorEmpty',
+  'seniorConsent',
+  'seniorScam',
+  'seniorAnnounce',
+  'seniorNoticeChange',
+  'seniorNoticeReminder',
+  'seniorNoticeReport',
+  'seniorNoticeLeft',
 ] as const;
+
+/** Scenarios that show the senior's three-button app. */
+export function isSenior(scenario: string): boolean {
+  return (seniorScenarios as string[]).includes(scenario);
+}
 
 function familyKind(scenario: string): FamilyScenario {
   switch (scenario) {
@@ -165,6 +181,8 @@ function homeFor(scenario: Scenario): HomeCore {
     case 'familySetup':
     case 'familyStalled':
     case 'familyEnded':
+      return {status: {kind: 'answering'}, offline: false, digests: digests()};
+    default:
       return {status: {kind: 'answering'}, offline: false, digests: digests()};
     case 'guardian':
     case 'guardianAlert':
@@ -297,6 +315,9 @@ export function createMockClient(
   const removedFacts = new Map<string, (typeof facts)[number]>();
   let suggestions = empty ? [] : demoSuggestions();
   let reminders = demoReminders();
+  const senior = demoSenior(
+    isSenior(scenario) ? (scenario as SeniorScenario) : 'senior',
+  );
   let family = demoFamily(familyKind(scenario));
   let familyRules = demoFamilyRules();
   let familyAlert = scenario === 'guardianAlert' ? demoAlert() : null;
@@ -824,6 +845,20 @@ export function createMockClient(
       );
       const verb = active ? 'turned on' : 'paused';
       return {told: `Rohan ${verb} “${rule?.sentence ?? ''}”.`};
+    },
+
+    async getSenior() {
+      await wait();
+      return {...senior, calls: [...senior.calls]};
+    },
+    async answerSeniorPrompt() {
+      senior.prompt = null;
+    },
+    async seniorStartQuiet(until) {
+      senior.quietUntil = until;
+    },
+    async seniorEndQuiet() {
+      senior.quietUntil = undefined;
     },
 
     onboarding: createMockOnboarding({

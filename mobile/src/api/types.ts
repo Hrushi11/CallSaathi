@@ -468,8 +468,59 @@ export interface ApiClient {
   /** Resolves with the sentence spoken to the parent about the change. */
   setFamilyRuleActive(ruleId: string, active: boolean): Promise<{told: string}>;
 
+  /** Senior mode: everything the senior's three-button app shows. */
+  getSenior(): Promise<SeniorData>;
+  /** Answers the full-screen prompt on show; `choice` is the button's key. */
+  answerSeniorPrompt(id: string, choice: string): Promise<void>;
+  seniorStartQuiet(until: string): Promise<void>;
+  seniorEndQuiet(): Promise<void>;
+
   onboarding: OnboardingApi;
 }
+
+export type SeniorCall = {
+  id: string;
+  who: string;
+  gist: string;
+  /** The time in words, e.g. "This morning". Never a small timestamp. */
+  when: string;
+  audio?: AudioRef;
+  /** A stopped scam: one calm line, no play button, no actions. */
+  scam?: boolean;
+};
+
+/** A full-screen card that takes over the senior's app, spoken as it appears. */
+export type SeniorPrompt =
+  | {kind: 'consent'; id: string; title: string; body: string}
+  | {
+      kind: 'scam';
+      id: string;
+      /** The resolution comes first, never the threat (US-SCM-17). */
+      text: string;
+      reassurance: string;
+      guardian: {name: string; number: string};
+      audio?: AudioRef;
+    }
+  | {kind: 'announce'; id: string; text: string; always: string}
+  | {
+      kind: 'notice';
+      id: string;
+      icon: 'person' | 'shield' | 'bell';
+      title: string;
+      body: string;
+      primary: {key: string; label: string};
+      secondary?: {key: string; label: string};
+    };
+
+export type SeniorData = {
+  answering: boolean;
+  quietUntil?: string;
+  /** Who can still reach her while it is quiet. */
+  reachable: string[];
+  family: {id: string; name: string; number: string}[];
+  calls: SeniorCall[];
+  prompt: SeniorPrompt | null;
+};
 
 export type LanguageCode = 'hi' | 'hinglish' | 'en' | 'ta' | 'bn';
 export type PermissionKind =

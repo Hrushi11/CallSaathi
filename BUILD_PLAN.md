@@ -24,8 +24,9 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | UI-5 | Onboarding: promise to "You're set up" | **Built** |
 | UI-6 | Tasks, task confirmation, booking approval, outbound booking, reminders | **Built** |
 | UI-7 | Family: invite, setup mirror, dashboard, guardian scam alert, daily summary, remote edit, ended | **Built** |
-| UI-8 | Senior mode | Next |
-| UI-9 to UI-10 | Remaining screens | Planned |
+| UI-8 | Senior mode: consent, home, who called, quiet, call family, scam alert, announce a caller, notices | **Built** |
+| UI-9 | Settings | Next |
+| UI-10 | Tile, widget, notifications | Planned |
 | B-0 to B-6 | Backend | Planned |
 
 ## Part A · React Native UI
@@ -67,6 +68,7 @@ These need native code, a backend or a later part, and are wired in the part nam
 | Four You destinations (the settings rows) open a "not built yet" screen | UI-9 |
 | Remote editing can switch a parent's rules on and off; adding a contact for them is done by voice | AI part |
 | The guardian's daily-summary notification (P-44) and the scam push | UI-10 |
+| Senior mode: nothing is spoken aloud; "Hear all of them" and "Fix this" say "not built yet"; the full-screen cards are raised by mock data, and answering one only dismisses it | AI part and backend |
 | Microphone capture and live transcript | AI part |
 | Setup's phone-side steps are simulated: no SMS code is sent, "Allow" shows no system dialog, no forwarding code is dialled, no test call is placed | Kotlin modules in an Expo development build and the backend, after B-6 |
 | "Show me how" (Wi-Fi calling) and "Change my voice" in setup | UI-9 |
@@ -87,6 +89,7 @@ Review these in `mobile/src/strings.ts`; each is marked there with a "Not in the
 - Setup: a screen asking for the user's name (no screen in the specs collects it, but the greeting needs it), the lines under the three contact-scope choices, the "what stops working" lists for microphone, contacts and notifications, the operator picker, the "Set it by hand" screen, the typed-rules field, and the step names in the resume strip other than "call forwarding".
 - Tasks and bookings: wherever DESIGN_SPEC writes "her", "him" or "he" about a person being called or booking (P-36, P-37), the app uses the name or "they". Also written here: "They called you directly", "You stopped this", "Nothing running.", the declined-booking line, and the toasts after Stop, "Try again tomorrow", "Later" and "Done".
 - Family: every "her" / "she" about the parent, and "he" about the caller, is replaced by the name or "they" (P-40 to P-45). Also written here: the two fields that say who to invite (no screen in the specs collects the parent's name and number), the line on the scam alert saying this is all that is shared (US-FAM-4 asks for one), and a Close button on the alert.
+- Senior mode: prompt text uses the guardian's name where DESIGN_SPEC writes "he" or "him" ("Stop sharing with Rohan"). In "Who called", the time in words is a heading above each group of calls, since the two-line rows leave no room for it.
 - Voice overlay: a "Close" button and "Say it again" after a refusal.
 - Do Not Disturb: the durations behind "Choose" (3, 4, 6, 8, 12 hours), and "End now" in a sheet opened from the quiet state line.
 - Guardian card: "Help Amma fix it" uses the parent's name where DESIGN_SPEC says "Help her fix it", so the app does not assume a pronoun.
@@ -112,6 +115,7 @@ A real spoken conversation needs Hrushikesh's implementations behind the B-4 int
 
 | # | Decision | Needed by |
 | --- | --- | --- |
-| 1 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
+| 1 | The senior's consent screen and 90-day reminder say the guardian "will not hear your calls" (P-46, P-52). Since 29 Nov a guardian may hear the recording of a stopped scam call, so that sentence is no longer fully true. It should be reworded before any real senior sees it | Before a real senior is onboarded |
+| 2 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
 
-Settled on 29 Nov: `react-native-svg` for icons, `expo-audio` for playback, Inter and Noto Sans bundled, text beats render, and "This was wrong" stays in the call detail's three-dot menu rather than on every card. Do Not Disturb starts from an icon button at the top right of Home (the specs draw no in-app control for it). A guardian may hear the recording of a stopped scam call (decided 29 Nov); this is an exception to TECH_SPEC §17, which the backend's guardian allowlist must include and §17 should be amended to state.
+Settled on 29 Nov: `react-native-svg` for icons, `expo-audio` for playback, Inter and Noto Sans bundled, text beats render, and "This was wrong" stays in the call detail's three-dot menu rather than on every card. Do Not Disturb starts from an icon button at the top right of Home (the specs draw no in-app control for it). A guardian may hear the recording of a stopped scam call (decided 29 Nov); this is an exception to TECH_SPEC §17, which the backend's guardian allowlist must include; TECH_SPEC §17 is amended to say so.
