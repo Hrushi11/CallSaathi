@@ -58,15 +58,14 @@ func TestNumbersAreNormalised(t *testing.T) {
 	t.Setenv("AGENT_API_TOKEN", "a")
 	t.Setenv("HASH_PEPPER", "p")
 	t.Setenv("EXOTEL_NUMBER", "02048565367")
-	t.Setenv("USER_MSISDN", "98765 43210")
 	c, err := FromEnv()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.AgentNumber != "+912048565367" || c.UserMSISDN != "+919876543210" {
-		t.Errorf("got agent=%q user=%q", c.AgentNumber, c.UserMSISDN)
+	if c.AgentNumber != "+912048565367" {
+		t.Errorf("got agent=%q", c.AgentNumber)
 	}
-	t.Setenv("USER_MSISDN", "12345")
+	t.Setenv("EXOTEL_NUMBER", "12345")
 	if _, err := FromEnv(); err == nil {
 		t.Error("a malformed number should be reported, not accepted")
 	}

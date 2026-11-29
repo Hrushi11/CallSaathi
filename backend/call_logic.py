@@ -161,6 +161,13 @@ class SaathiAPI:
         reply = self._post("/internal/passthru", {"from": from_number or ""})
         return bool(reply and reply.get("connect") is True)
 
+    def dial_number(self, from_number: str) -> str:
+        """The user's own number, for Exotel's Connect applet. It is given
+        only while that caller is being put through; otherwise empty."""
+        reply = self._post("/internal/dial", {"from": from_number or ""})
+        to = (reply or {}).get("to")
+        return to if isinstance(to, str) else ""
+
 
 # ---------- what the model is told ----------
 

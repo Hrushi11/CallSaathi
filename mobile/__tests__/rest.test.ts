@@ -279,6 +279,18 @@ describe('REST client', () => {
     ]);
   });
 
+  it('sends the number typed in setup to the server once the code is accepted', async () => {
+    const {api, calls} = client({
+      [`PUT ${base}/v1/account/number`]: {status: 204},
+    });
+    await api.onboarding.sendCode('+919876543210');
+    expect(calls).toHaveLength(0);
+    expect(await api.onboarding.verifyCode('000000')).toBe('wrong');
+    expect(calls).toHaveLength(0);
+    expect(await api.onboarding.verifyCode('123456')).toBe('ok');
+    expect(calls[0].body).toBe('{"number":"+919876543210"}');
+  });
+
   it('says a call is being put through, and passes the answer on', async () => {
     const {api, calls} = client({
       [`GET ${base}/v1/incoming`]: {json: {id: 'c9', name: 'Amma'}},

@@ -155,6 +155,11 @@ func (s *Store) SetQuiet(ctx context.Context, until *time.Time) error {
 	return affected(s.db.ExecContext(ctx, `UPDATE user SET quiet_until = ?`, stampPtr(until)))
 }
 
+// SetUserNumber records the user's own mobile number, as entered in the app.
+func (s *Store) SetUserNumber(ctx context.Context, msisdn string) error {
+	return affected(s.db.ExecContext(ctx, `UPDATE user SET msisdn = ?`, msisdn))
+}
+
 // SetSetupDone records whether setup has been finished.
 func (s *Store) SetSetupDone(ctx context.Context, done bool) error {
 	return affected(s.db.ExecContext(ctx, `UPDATE user SET setup_done = ?`, done))

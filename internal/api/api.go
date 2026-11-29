@@ -78,6 +78,7 @@ func (a *API) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /v1/settings", app(a.patchSettings))
 	mux.HandleFunc("GET /v1/setup", app(a.setup))
 	mux.HandleFunc("PUT /v1/setup", app(a.putSetup))
+	mux.HandleFunc("PUT /v1/account/number", app(a.putNumber))
 	mux.HandleFunc("GET /v1/export", app(a.export))
 	mux.HandleFunc("DELETE /v1/recordings", app(a.deleteRecordings))
 	mux.HandleFunc("DELETE /v1/account", app(a.deleteAccount))
@@ -100,6 +101,7 @@ func (a *API) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST /internal/calls/{id}/finish", agent(a.finishCall))
 	mux.HandleFunc("POST /internal/calls/{id}/recording", agent(a.setRecording))
 	mux.HandleFunc("POST /internal/passthru", agent(a.passthru))
+	mux.HandleFunc("POST /internal/dial", agent(a.dial))
 }
 
 func (a *API) now() time.Time {

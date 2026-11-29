@@ -362,13 +362,41 @@ func (a *API) passthru(w http.ResponseWriter, r *http.Request) {
 		_, err := a.Store.RingingCall(r.Context(), from, a.now().Add(-ringWindow))
 		switch {
 		case err == nil:
-			connect = true
+			// With no number from the app there is nobody to ring.
+			user, uerr := a.Store.User(r.Context())
+			connect = uerr == nil && user.MSISDN != ""
 		case !errors.Is(err, store.ErrNotFound):
 			a.fail(w, r, err)
 			return
 		}
 	}
 	httpx.JSON(w, http.StatusOK, map[string]bool{"connect": connect})
+}
+
+// dial is Exotel's Connect applet asking which number to ring. It is
+// answered only while a call is being put through, and only for that
+// call's number, so the user's number is not handed to anyone who asks.
+func (a *API) dial(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		From string `json:"from"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	ctx := r.Context()
+	from, _ := phone.Normalize(body.From)
+	to := ""
+	if a.PutThrough {
+		if _, err := a.Store.RingingCall(ctx, from, a.now().Add(-ringWindow)); err == nil {
+			user, err := a.Store.User(ctx)
+			if err != nil {
+				a.fail(w, r, err)
+				return
+			}
+			to = user.MSISDN
+		}
+	}
+	httpx.JSON(w, http.StatusOK, map[string]string{"to": to})
 }
 
 type incomingJSON struct {
@@ -512,7 +540,28 @@ func (a *API) setup(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]bool{"done": user.SetupDone})
+	httpx.JSON(w, http.StatusOK, map[string]any{"done": user.SetupDone, "hasNumber": user.MSISDN != ""})
+}
+
+// putNumber records the user's own mobile number. It comes from the app,
+// where the user types it in setup; it is never read from configuration.
+func (a *API) putNumber(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Number string `json:"number"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	number, err := phone.Normalize(body.Number)
+	if err != nil || number == "" {
+		httpx.Error(w, http.StatusBadRequest, "bad_number")
+		return
+	}
+	if err := a.Store.SetUserNumber(r.Context(), number); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *API) putSetup(w http.ResponseWriter, r *http.Request) {

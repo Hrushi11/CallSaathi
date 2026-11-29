@@ -458,6 +458,11 @@ class SaathiAPITest(unittest.TestCase):
         api = SaathiAPI("http://127.0.0.1:9", "token", timeout=0.3)
         self.assertIsNone(api.start_call("123"))
 
+    def test_no_answer_means_do_not_connect_and_no_number(self):
+        api = SaathiAPI("http://127.0.0.1:1", "token", timeout=0.2)
+        self.assertFalse(api.should_connect("+919000000001"))
+        self.assertEqual(api.dial_number("+919000000001"), "")
+
     def test_without_a_token_it_does_not_even_try(self):
         self.assertIsNone(SaathiAPI("http://127.0.0.1:3000", "").start_call("123"))
 

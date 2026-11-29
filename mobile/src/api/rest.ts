@@ -195,6 +195,8 @@ export function createRestClient({
     };
   }
 
+  let enteredNumber: string | null = null;
+
   // Setup on a real phone. The account steps (code, language, consent) are
   // still simulated; forwarding and the test call are real.
   const onboarding: OnboardingApi = {
@@ -202,6 +204,21 @@ export function createRestClient({
     guided: true,
     // The phone's SIMs cannot be read without native code, so no SIM picker.
     getSims: async () => [],
+    // The user's own number reaches the server from here, once the code
+    // they were sent is accepted. It is not in any settings file.
+    async sendCode(number) {
+      enteredNumber = number;
+      await fallback.onboarding.sendCode(number);
+    },
+    async verifyCode(code) {
+      const result = await fallback.onboarding.verifyCode(code);
+      if (result === 'ok' && enteredNumber) {
+        await request<void>('PUT', '/v1/account/number', {
+          number: enteredNumber,
+        });
+      }
+      return result;
+    },
     setLanguage: code =>
       request<void>('PATCH', '/v1/settings', {language: code}),
     setName: name => request<void>('PATCH', '/v1/settings', {userName: name}),

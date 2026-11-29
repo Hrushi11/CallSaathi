@@ -143,7 +143,7 @@ Nothing here blocks building or unit-testing B-3; all of it is needed before the
 **Put-through** (hands a caller to your phone when the rules say so)
 
 - [ ] After the Voicebot applet, add a **Passthru** applet with the URL `https://<tunnel-host>/passthru`. The agent answers 200 when the caller should be connected and 302 when the call should end.
-- [ ] On the Passthru applet's 200 branch, add a **Connect** applet that dials your mobile (`USER_MSISDN`). On the other branch, add a **Hangup**.
+- [ ] On the Passthru applet's 200 branch, add a **Connect** applet. Set it to fetch the number to dial from a URL, `https://<tunnel-host>/dial`, which answers with the number you entered in the app (it is given only while a call is being put through). On the other branch, add a **Hangup**.
 - [ ] Set `PUT_THROUGH=on` in `.env` and restart `make dev`.
 - [ ] Test it: call from another phone, decline on yours, and tell the agent it is a delivery. Your phone should ring again, this time from 020 4856 5367. If you do not answer, the call comes back to the agent, which takes a message and does not ring you a second time.
 
@@ -151,7 +151,7 @@ The 200/302 convention is how I understand Exotel's Passthru applet to branch; i
 
 **Your phone**
 
-- [ ] Your own mobile number in `.env` as `USER_MSISDN`.
+- [x] Your own mobile number: entered in the app during setup, and sent to the server from there. It is not kept in `.env`.
 - [ ] A second phone to call from, so you can decline on your own and watch it forward.
 
 **From Hrushikesh**

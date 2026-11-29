@@ -135,6 +135,9 @@ async def before_call(connection, request):
       check when STREAM_KEY_REQUIRED=on.
     - Exotel's Passthru applet asking "/passthru": answered 200 to connect
       the caller to the user, 302 to end the call. The Go server decides.
+    - Exotel's Connect applet asking "/dial" whom to ring: answered with
+      the user's number, which the app gave the server. It is not in any
+      settings file, and is given only for a call being put through.
     - Anything else (a browser, a health check): told the agent is running.
     """
     url = urlsplit(request.path)
@@ -153,6 +156,14 @@ async def before_call(connection, request):
         if connect_now:
             return connection.respond(HTTPStatus.OK, "connect\n")
         return connection.respond(HTTPStatus.FOUND, "end\n")
+
+    if url.path.rstrip("/") == "/dial":
+        from_number = (query.get("CallFrom") or query.get("From") or [""])[0]
+        to = await asyncio.to_thread(API.dial_number, from_number)
+        print(f"[dial] {'number given' if to else 'nothing to ring'}")
+        if to:
+            return connection.respond(HTTPStatus.OK, to)
+        return connection.respond(HTTPStatus.NOT_FOUND, "")
 
     print(f"[http] plain request for {url.path}: not a call (Exotel must use wss://<tunnel-host>/ws)")
     return connection.respond(

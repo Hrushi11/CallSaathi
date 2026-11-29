@@ -49,7 +49,7 @@ The app finds the Go server through `mobile/.env`, which holds this computer's W
 Requirements: Go 1.27 or later.
 
 ```sh
-cp .env.example .env   # then set APP_API_TOKEN, HASH_PEPPER, USER_MSISDN
+cp .env.example .env   # then set APP_API_TOKEN, HASH_PEPPER, AGENT_API_TOKEN
 make dev               # runs the server on :3000; http://localhost:3000/healthz
 make tunnel            # a Cloudflare quick tunnel, so Exotel can reach this machine
 make test              # Go unit and integration tests
@@ -57,7 +57,7 @@ make agent-test        # the voice agent's tests (no network needed)
 make lint              # go vet and golangci-lint
 ```
 
-On first run it creates `data/saathi.db` and seeds the one demo user, their contacts and a starting rule from `seed/demo.json`.
+On first run it creates `data/saathi.db` and seeds the one demo user, their contacts and a starting rule from `seed/demo.json`. Your own mobile number is not a setting: the app sends it to the server when you enter it in setup.
 
 | Path | Contents |
 | --- | --- |

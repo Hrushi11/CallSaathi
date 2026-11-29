@@ -445,3 +445,50 @@ func TestByDefaultTheAgentRecords(t *testing.T) {
 		t.Errorf("record = %v, want true", start["record"])
 	}
 }
+
+func TestTheUsersNumberComesFromTheAppNotFromConfiguration(t *testing.T) {
+	h := newHarness(t)
+	// A fresh account, seeded the way the server seeds it: with no number.
+	h.must(http.StatusNoContent, http.MethodDelete, "/v1/account", nil)
+	if err := h.db.SetUserNumber(context.Background(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if h.get("/v1/setup")["hasNumber"] != false {
+		t.Fatalf("a fresh account already has a number")
+	}
+	h.api.PutThrough = true
+	from := "+919000000030"
+	finish := map[string]any{"category": "delivery", "gist": "Parcel"}
+
+	// With no number there is nobody to ring.
+	h.handle(from, nil, finish)
+	_, p := h.do("agent", http.MethodPost, "/internal/passthru", map[string]any{"from": from})
+	if p["connect"] != false {
+		t.Errorf("connected with no number to ring: %v", p)
+	}
+
+	h.must(http.StatusBadRequest, http.MethodPut, "/v1/account/number", map[string]any{"number": "12345"})
+	h.must(http.StatusBadRequest, http.MethodPut, "/v1/account/number", map[string]any{})
+	h.must(http.StatusNoContent, http.MethodPut, "/v1/account/number", map[string]any{"number": "98765 43210"})
+	if h.get("/v1/setup")["hasNumber"] != true {
+		t.Errorf("the number was not kept")
+	}
+	if n := h.get("/v1/export")["account"].(map[string]any)["number"]; n != "+919876543210" {
+		t.Errorf("stored as %v", n)
+	}
+
+	// Exotel is told the number only for the call being put through.
+	other := "+919000000031"
+	h.handle(other, nil, finish)
+	_, d := h.do("agent", http.MethodPost, "/internal/dial", map[string]any{"from": other})
+	if d["to"] != "+919876543210" {
+		t.Errorf("dial = %v", d)
+	}
+	_, d = h.do("agent", http.MethodPost, "/internal/dial", map[string]any{"from": "+919111111111"})
+	if d["to"] != "" {
+		t.Errorf("the number was given out for a call that is not ringing: %v", d)
+	}
+	if rec, _ := h.do("app", http.MethodPost, "/internal/dial", map[string]any{"from": other}); rec.Code != http.StatusUnauthorized {
+		t.Errorf("dial without the agent's secret = %d", rec.Code)
+	}
+}

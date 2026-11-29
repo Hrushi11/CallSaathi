@@ -54,8 +54,6 @@ type Config struct {
 	OpenAITextModel string
 	OpenAISpeech    string
 	DeepgramKey     string
-	// UserMSISDN is the demo user's own mobile in E.164, for put-through.
-	UserMSISDN string
 }
 
 // LoadDotEnv sets variables from a KEY=VALUE file without overriding ones
@@ -125,7 +123,7 @@ func FromEnv() (Config, error) {
 	for _, n := range []struct {
 		key string
 		dst *string
-	}{{"EXOTEL_NUMBER", &c.AgentNumber}, {"USER_MSISDN", &c.UserMSISDN}} {
+	}{{"EXOTEL_NUMBER", &c.AgentNumber}} {
 		raw := get(n.key, "")
 		if raw == "" {
 			continue

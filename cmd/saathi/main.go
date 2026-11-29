@@ -117,15 +117,17 @@ func run(log *slog.Logger) error {
 
 // seed creates the one demo user the first time the binary runs.
 func seed(ctx context.Context, log *slog.Logger, db *store.Store, cfg config.Config) error {
-	if cfg.UserMSISDN == "" || cfg.AgentNumber == "" {
-		log.Warn("not seeding: set USER_MSISDN and EXOTEL_NUMBER in .env")
+	if cfg.AgentNumber == "" {
+		log.Warn("not seeding: set EXOTEL_NUMBER in .env")
 		return nil
 	}
 	data, err := store.ReadSeed(cfg.SeedPath)
 	if err != nil {
 		return err
 	}
-	seeded, err := db.SeedIfEmpty(ctx, data, cfg.UserMSISDN, cfg.AgentNumber, time.Now())
+	// The user's own number is not configured here: the app sends it
+	// when the user enters it in setup.
+	seeded, err := db.SeedIfEmpty(ctx, data, "", cfg.AgentNumber, time.Now())
 	if err != nil {
 		return err
 	}
