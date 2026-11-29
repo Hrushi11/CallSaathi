@@ -45,6 +45,7 @@ func (a *API) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/rules", app(a.rules))
 	mux.HandleFunc("PATCH /v1/rules/{id}", app(a.patchRule))
 	mux.HandleFunc("DELETE /v1/rules/{id}", app(a.deleteRule))
+	mux.HandleFunc("GET /v1/forwarding/check", app(a.forwardingCheck))
 
 	agent := a.requireAgent
 	mux.HandleFunc("POST /internal/calls", agent(a.startCall))

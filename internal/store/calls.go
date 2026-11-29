@@ -262,6 +262,19 @@ func (s *Store) Call(ctx context.Context, callID string) (CallDetail, error) {
 	return d, nil
 }
 
+// LatestCallStart returns when the most recent call began, including one
+// still in progress. The second result is false when there are no calls.
+func (s *Store) LatestCallStart(ctx context.Context) (time.Time, bool, error) {
+	var started sql.NullString
+	if err := s.db.QueryRowContext(ctx, `SELECT MAX(started_at) FROM call`).Scan(&started); err != nil {
+		return time.Time{}, false, err
+	}
+	if !started.Valid {
+		return time.Time{}, false, nil
+	}
+	return parse(started.String), true, nil
+}
+
 // DeleteCall removes a call and, through the schema, its transcript,
 // verdicts and message.
 func (s *Store) DeleteCall(ctx context.Context, callID string) error {

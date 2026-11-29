@@ -566,6 +566,12 @@ export type ConsentChoices = {
 
 /** What setup needs from the backend and from the phone itself. */
 export interface OnboardingApi {
+  /**
+   * True when the phone cannot switch forwarding on by itself, so the user
+   * dials each code and places the test call. That is every iPhone, and
+   * Android until the native dialling module exists.
+   */
+  guided: boolean;
   /** The step to resume at, when the user left mid-setup (US-ONB-12). */
   getResume(): Promise<OnboardingStep | null>;
   saveProgress(step: OnboardingStep): Promise<void>;
@@ -577,13 +583,20 @@ export interface OnboardingApi {
   requestPermission(kind: PermissionKind): Promise<boolean>;
   setContactScope(scope: ContactScope): Promise<void>;
   getSims(): Promise<Sim[]>;
-  /** Dials the operator's code for one condition. False when it is refused. */
+  /** Dials the operator's code for one condition. False when it is refused.
+   *  Not used when `guided` is true. */
   activateForwarding(
     condition: ForwardCondition,
     operator: Operator,
   ): Promise<boolean>;
   /** The exact code to dial by hand for one condition (US-ONB-8). */
   manualCode(condition: ForwardCondition): string;
+  /**
+   * Proves forwarding works. When `guided` is false it rings the user's
+   * phone; when true it waits for the call the user places themselves.
+   * Either way it resolves only when a real call has reached the agent,
+   * or has failed to.
+   */
   placeTestCall(
     operator: Operator,
   ): Promise<'success' | 'no_forward' | 'timeout'>;

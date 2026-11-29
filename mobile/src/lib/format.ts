@@ -94,6 +94,11 @@ export function maskNumber(e164: string): string {
   return m ? `+91 ${m[1]}••• ${m[2]}` : e164;
 }
 
+/** An Indian number as it is dialled inside India: +912048565367 → 02048565367. */
+export function nationalNumber(e164: string): string {
+  return /^\+91\d{10}$/.test(e164) ? `0${e164.slice(3)}` : e164;
+}
+
 /** Whole minutes from `iso` until now; never negative. */
 export function minutesSince(iso: string, now: Date = new Date()): number {
   return Math.max(

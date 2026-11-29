@@ -472,6 +472,24 @@ export const strings = {
       copy: 'Copy',
       copied: 'Copied',
       manualDone: 'I’ve done it',
+      // Not in the specs: forwarding set by hand, one condition at a time,
+      // for phones that cannot dial the codes themselves (every iPhone).
+      guided: {
+        step: (n: number) => `Step ${n} of 3`,
+        body: 'Dial this code from your phone’s own dialler. You’ll see a short confirmation.',
+        iosHow:
+          'Copy the code, open the Phone app, press and hold above the keypad to paste, then press call.',
+        androidHow: 'The dialler opens with the code typed in. Press call.',
+        openDialler: 'Open the dialler',
+        copyCode: 'Copy the code',
+        diallerFailed:
+          'I couldn’t open the dialler. Copy the code and dial it yourself.',
+        next: 'I’ve done it — next',
+        last: 'I’ve done it',
+        noLuck:
+          'No confirmation? Check Wi-Fi calling is off and try again. Some operators set this in their own app.',
+        again: 'Do this one again',
+      },
     },
     test: {
       calling: 'Calling you now',
@@ -484,6 +502,12 @@ export const strings = {
         'Your phone rang, but the call didn’t forward when you declined it.',
       // Not in the specs.
       timeout: 'I called, but your phone didn’t ring.',
+      // Not in the specs: the test when the user places the call themselves.
+      guidedTitle: 'Now call your own number',
+      guidedBody:
+        'Use another phone. When yours rings, decline it. I’ll know as soon as the call reaches me.',
+      guidedWaiting: 'Waiting for the call…',
+      guidedTimeout: 'I waited two minutes and no call reached me.',
       tryAgain: 'Try again',
       byHand: 'Set it by hand',
     },

@@ -507,3 +507,21 @@ func (a *API) home(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, out)
 }
+
+// forwardingCheck answers "has a call reached the agent since this time?".
+// It is how setup proves forwarding works: the user calls their own
+// number, declines, and the app waits for this to turn true. A real call
+// arriving is the only reliable proof (SET-9).
+func (a *API) forwardingCheck(w http.ResponseWriter, r *http.Request) {
+	since, err := time.Parse(time.RFC3339, r.URL.Query().Get("since"))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "bad_since")
+		return
+	}
+	latest, any, err := a.Store.LatestCallStart(r.Context())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]bool{"reached": any && !latest.Before(since)})
+}

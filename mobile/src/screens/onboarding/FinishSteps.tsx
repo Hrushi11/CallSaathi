@@ -58,21 +58,31 @@ export function TestCallStep({operator, onPassed, onByHand}: TestProps) {
   }, [api, operator, attempt]);
 
   const current = result && result.attempt === attempt ? result.outcome : null;
+  const guided = api.onboarding.guided;
 
   if (current === null) {
     return (
       <StepLayout testID="step-test-calling" centered>
         <CallingDots />
         <Text variant="title" align="center" style={styles.gapXxl}>
-          {s.calling}
+          {guided ? s.guidedTitle : s.calling}
         </Text>
         <Text
           variant="bodyLarge"
           color="inkMuted"
           align="center"
           style={styles.gapMd}>
-          {s.callingBody}
+          {guided ? s.guidedBody : s.callingBody}
         </Text>
+        {guided ? (
+          <Text
+            variant="label"
+            color="inkMuted"
+            align="center"
+            style={styles.gapXl}>
+            {s.guidedWaiting}
+          </Text>
+        ) : null}
       </StepLayout>
     );
   }
@@ -122,7 +132,11 @@ export function TestCallStep({operator, onPassed, onByHand}: TestProps) {
         color="inkMuted"
         align="center"
         style={styles.gapMd}>
-        {current === 'no_forward' ? s.noForward : s.timeout}
+        {current === 'no_forward'
+          ? s.noForward
+          : guided
+            ? s.guidedTimeout
+            : s.timeout}
       </Text>
     </StepLayout>
   );

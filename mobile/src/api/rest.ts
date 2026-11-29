@@ -1,6 +1,8 @@
 import {
   ApiClient,
   CallDetail,
+  ForwardCondition,
+  OnboardingApi,
   CallSummary,
   HomeData,
   Outcome,
@@ -19,8 +21,27 @@ export type RestConfig = {
    * those screens show their empty states, not invented data.
    */
   fallback: ApiClient;
+  /** The number calls are forwarded to, in any common form. */
+  agentNumber?: string;
   fetchImpl?: typeof fetch;
+  /** How long to wait for the user's test call, and how often to look. */
+  testCall?: {timeoutMs: number; everyMs: number};
 };
+
+/** The three standard codes that switch conditional forwarding on. */
+export function forwardingCode(
+  condition: ForwardCondition,
+  number: string,
+): string {
+  switch (condition) {
+    case 'busy':
+      return `**67*${number}#`;
+    case 'no_answer':
+      return `**61*${number}**15#`;
+    case 'unreachable':
+      return `**62*${number}#`;
+  }
+}
 
 /**
  * The two settings from mobile/.env. Expo replaces these `process.env`
@@ -30,14 +51,15 @@ export type RestConfig = {
 const fromBuild = {
   baseUrl: process.env.EXPO_PUBLIC_API_URL,
   token: process.env.EXPO_PUBLIC_API_TOKEN,
+  agentNumber: process.env.EXPO_PUBLIC_AGENT_NUMBER,
 };
 
 /** Returns null when the app should run on mock data. */
 export function restConfigFromEnv(
-  env: {baseUrl?: string; token?: string} = fromBuild,
-): {baseUrl: string; token: string} | null {
+  env: {baseUrl?: string; token?: string; agentNumber?: string} = fromBuild,
+): {baseUrl: string; token: string; agentNumber?: string} | null {
   return env.baseUrl && env.token
-    ? {baseUrl: env.baseUrl, token: env.token}
+    ? {baseUrl: env.baseUrl, token: env.token, agentNumber: env.agentNumber}
     : null;
 }
 
@@ -49,7 +71,9 @@ export function createRestClient({
   baseUrl,
   token,
   fallback,
+  agentNumber,
   fetchImpl = fetch,
+  testCall = {timeoutMs: 120000, everyMs: 2000},
 }: RestConfig): ApiClient {
   const root = baseUrl.replace(/\/+$/, '');
   // Which digests have been played is remembered for this run of the app.
@@ -76,8 +100,45 @@ export function createRestClient({
 
   const id = encodeURIComponent;
 
+  // Setup on a real phone. The account steps (code, language, consent) are
+  // still simulated; forwarding and the test call are real.
+  const onboarding: OnboardingApi = {
+    ...fallback.onboarding,
+    guided: true,
+    // The phone's SIMs cannot be read without native code, so no SIM picker.
+    getSims: async () => [],
+    manualCode: condition =>
+      agentNumber
+        ? forwardingCode(condition, agentNumber)
+        : fallback.onboarding.manualCode(condition),
+    // Waits for a call to reach the agent: the user rings their own number
+    // from another phone and declines it. Nothing else proves forwarding.
+    async placeTestCall() {
+      const since = new Date().toISOString();
+      const deadline = Date.now() + testCall.timeoutMs;
+      for (;;) {
+        try {
+          const {reached} = await request<{reached: boolean}>(
+            'GET',
+            `/v1/forwarding/check?since=${id(since)}`,
+          );
+          if (reached) {
+            return 'success';
+          }
+        } catch {
+          // The server may be briefly unreachable; keep waiting.
+        }
+        if (Date.now() >= deadline) {
+          return 'timeout';
+        }
+        await new Promise(resolve => setTimeout(resolve, testCall.everyMs));
+      }
+    },
+  };
+
   return {
     ...fallback,
+    onboarding,
 
     async getHome() {
       const home = await request<HomeData>('GET', '/v1/home');

@@ -34,6 +34,8 @@ make mobile-start   # 4. the app; scan the QR code with your phone
 
 Then, each time the tunnel address changes, put `wss://<tunnel-host>/ws` in the Exotel Voicebot applet.
 
+Setup's call-forwarding screens are real when the app is on live data: pick `onboardingResume` from the demo list to go straight to them. They show one code per condition to dial by hand, then wait for you to call your own number from another phone.
+
 The app finds the Go server through `mobile/.env`, which holds this computer's Wi-Fi address. If the computer's address changes, or the phone is on a different network, update `EXPO_PUBLIC_API_URL` there and restart `make mobile-start`.
 
 ## Backend

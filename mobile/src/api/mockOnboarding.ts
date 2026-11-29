@@ -42,6 +42,7 @@ export function createMockOnboarding({
   };
 
   return {
+    guided: false,
     async getResume() {
       return resume;
     },

@@ -419,3 +419,27 @@ func TestDigestOrder(t *testing.T) {
 		t.Error("no calls must give no digest")
 	}
 }
+
+func TestForwardingCheckTurnsTrueWhenACallArrives(t *testing.T) {
+	h := newHarness(t)
+	check := func(since time.Time) (int, any) {
+		rec, out := h.do("app", http.MethodGet, "/v1/forwarding/check?since="+since.UTC().Format(time.RFC3339), nil)
+		return rec.Code, out["reached"]
+	}
+	if code, reached := check(now.Add(-time.Minute)); code != http.StatusOK || reached != false {
+		t.Errorf("no calls yet: %d %v", code, reached)
+	}
+	// A call that has only just started counts: the caller may still be on the line.
+	if rec, _ := h.do("agent", http.MethodPost, "/internal/calls", map[string]any{"from": "9812344471"}); rec.Code != http.StatusOK {
+		t.Fatal(rec.Body)
+	}
+	if _, reached := check(now.Add(-time.Minute)); reached != true {
+		t.Error("a call arrived after the test began, so forwarding works")
+	}
+	if _, reached := check(now.Add(time.Minute)); reached != false {
+		t.Error("a call from before the test began proves nothing")
+	}
+	if rec, _ := h.do("app", http.MethodGet, "/v1/forwarding/check?since=yesterday", nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad since = %d", rec.Code)
+	}
+}

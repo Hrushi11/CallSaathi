@@ -19,6 +19,7 @@ import {
   ForwardingStep,
   idleForwarding,
 } from './ForwardingStep';
+import {GuidedForwardingStep} from './GuidedForwardingStep';
 import {PromiseStep} from './PromiseStep';
 import {ConsentStep, LanguageStep, PermissionStep, SimStep} from './SetupSteps';
 import {StepBanner} from './StepLayout';
@@ -171,7 +172,14 @@ export function OnboardingFlow({onDone}: Props) {
         );
         break;
       case 'forwarding':
-        screen = (
+        screen = api.onboarding.guided ? (
+          <GuidedForwardingStep
+            state={forwarding}
+            onState={setForwarding}
+            onBack={goBack}
+            onTest={next}
+          />
+        ) : (
           <ForwardingStep
             operator={operator}
             onOperator={o => {
@@ -192,7 +200,10 @@ export function OnboardingFlow({onDone}: Props) {
             onPassed={next}
             onByHand={() => {
               // Declining a call is the "busy" condition, so that is the one to redo.
-              setForwarding({...forwarding, busy: 'failed'});
+              setForwarding({
+                ...forwarding,
+                busy: api.onboarding.guided ? 'idle' : 'failed',
+              });
               go('forwarding');
             }}
           />
