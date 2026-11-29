@@ -15,7 +15,7 @@ This repository is a single-user prototype. Start with these documents:
 
 ## What is built
 
-- **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, the You tab with People, Blocked numbers and What Saathi knows, the voice overlay, Do Not Disturb, the guardian card, the put-through screen, and setup (onboarding). It runs on mock data; the other You destinations are placeholders.
+- **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, the You tab with People, Blocked numbers and What Saathi knows, the voice overlay, Do Not Disturb, the guardian card, the put-through screen, setup (onboarding), and Tasks, bookings and Reminders. It runs on mock data; the other You destinations are placeholders.
 - **Backend:** not started.
 
 ## Mobile app

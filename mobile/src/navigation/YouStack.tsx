@@ -11,6 +11,8 @@ import {useFocusToken} from '../lib/useFocusToken';
 import {BlockedScreen} from '../screens/you/BlockedScreen';
 import {KnowsScreen} from '../screens/you/KnowsScreen';
 import {PeopleScreen} from '../screens/you/PeopleScreen';
+import {RemindersScreen} from '../screens/you/RemindersScreen';
+import {TasksScreen} from '../screens/you/TasksScreen';
 import {YouDestination, YouScreen} from '../screens/you/YouScreen';
 import {strings} from '../strings';
 import {useTheme} from '../theme/ThemeProvider';
@@ -20,6 +22,8 @@ export type YouStackParams = {
   People: undefined;
   Blocked: undefined;
   Knows: undefined;
+  Tasks: undefined;
+  Reminders: undefined;
   /** A destination whose screen lands in a later part of BUILD_PLAN.md. */
   Later: {destination: YouDestination};
 };
@@ -40,6 +44,10 @@ function HubRoute({navigation}: P<'YouHub'>) {
           navigation.navigate('People');
         } else if (destination === 'knows') {
           navigation.navigate('Knows');
+        } else if (destination === 'tasks') {
+          navigation.navigate('Tasks');
+        } else if (destination === 'reminders') {
+          navigation.navigate('Reminders');
         } else {
           navigation.navigate('Later', {destination});
         }
@@ -73,6 +81,25 @@ function KnowsRoute({navigation}: P<'Knows'>) {
   );
 }
 
+function TasksRoute({navigation}: P<'Tasks'>) {
+  const voice = useVoice();
+  return (
+    <TasksScreen
+      refreshToken={useFocusToken() + voice.epoch}
+      onBack={() => navigation.goBack()}
+    />
+  );
+}
+
+function RemindersRoute({navigation}: P<'Reminders'>) {
+  return (
+    <RemindersScreen
+      refreshToken={useFocusToken()}
+      onBack={() => navigation.goBack()}
+    />
+  );
+}
+
 function LaterRoute({navigation, route}: P<'Later'>) {
   const {colors, metrics} = useTheme();
   const name = strings.you[route.params.destination];
@@ -95,6 +122,8 @@ export function YouStack() {
       <Stack.Screen name="People" component={PeopleRoute} />
       <Stack.Screen name="Blocked" component={BlockedRoute} />
       <Stack.Screen name="Knows" component={KnowsRoute} />
+      <Stack.Screen name="Tasks" component={TasksRoute} />
+      <Stack.Screen name="Reminders" component={RemindersRoute} />
       <Stack.Screen name="Later" component={LaterRoute} />
     </Stack.Navigator>
   );

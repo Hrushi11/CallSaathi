@@ -1,4 +1,4 @@
-import {VoiceOption, VoiceSession, VoiceState} from './types';
+import {TaskDraft, VoiceOption, VoiceSession, VoiceState} from './types';
 
 /** What the scripted stand-in for the agent does in one session. */
 export type VoiceScript =
@@ -6,6 +6,10 @@ export type VoiceScript =
       kind: 'action';
       utterance: string;
       readBack: string[];
+      /** Read back as a retry task instead of plain sentences. */
+      draft?: TaskDraft;
+      /** Read back as outbound-booking chips instead of plain sentences. */
+      chips?: string[];
       /** A clarifying question asked once before the read-back. */
       ask?: {question: string; options: VoiceOption[]};
       apply: () => void | Promise<void>;
@@ -15,6 +19,18 @@ export type VoiceScript =
   | {kind: 'refusal'; utterance: string; text: string; reason: string}
   /** Mishear once, then carry on with `then`. */
   | {kind: 'unclear'; then: VoiceScript};
+
+function confirmation(
+  script: Extract<VoiceScript, {kind: 'action'}>,
+): VoiceState {
+  if (script.draft) {
+    return {phase: 'confirmingTask', draft: script.draft};
+  }
+  if (script.chips) {
+    return {phase: 'confirmingBooking', chips: script.chips};
+  }
+  return {phase: 'confirming', readBack: script.readBack};
+}
 
 /**
  * A scripted voice session for UI-first development. No microphone, no
@@ -52,7 +68,7 @@ export function createScriptedSession(
         asked = true;
         emit({phase: 'choosing', ...current.ask});
       } else {
-        emit({phase: 'confirming', readBack: current.readBack});
+        emit(confirmation(current));
       }
     } else if (current.kind === 'question') {
       emit({phase: 'speaking', text: current.answer});
@@ -111,7 +127,11 @@ export function createScriptedSession(
       }
     },
     confirm(yes) {
-      if (state.phase !== 'confirming' || current.kind !== 'action') {
+      const confirming =
+        state.phase === 'confirming' ||
+        state.phase === 'confirmingTask' ||
+        state.phase === 'confirmingBooking';
+      if (!confirming || current.kind !== 'action') {
         return;
       }
       if (!yes) {
@@ -132,7 +152,7 @@ export function createScriptedSession(
     },
     choose() {
       if (state.phase === 'choosing' && current.kind === 'action') {
-        emit({phase: 'confirming', readBack: current.readBack});
+        emit(confirmation(current));
       }
     },
     sendText(text) {

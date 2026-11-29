@@ -9,6 +9,7 @@ import {
   demoSuggestions,
 } from './mockRules';
 import {createMockOnboarding} from './mockOnboarding';
+import {demoBookings, demoSavedReminders, demoTasks} from './mockTasks';
 import {VoiceScript, createScriptedSession} from './mockVoice';
 import {
   ApiClient,
@@ -260,6 +261,10 @@ export function createMockClient(
   const removedFacts = new Map<string, (typeof facts)[number]>();
   let suggestions = empty ? [] : demoSuggestions();
   let reminders = demoReminders();
+  let tasks = empty ? [] : demoTasks();
+  let bookings = empty ? [] : demoBookings();
+  let saved = empty ? [] : demoSavedReminders();
+  const removedReminders = new Map<string, (typeof saved)[number]>();
   let quietUntil: string | null = null;
   let quietEnded = false;
   if (scenario === 'quiet') {
@@ -326,6 +331,10 @@ export function createMockClient(
         ...home,
         priorityNames: people.priority.map(p => p.name.split(' ')[0]),
         quiet: quietUntil ? {until: quietUntil} : undefined,
+        pendingBookings:
+          scenario === 'healthy'
+            ? bookings.filter(b => b.state === 'awaiting')
+            : [],
         suggestedReminders:
           scenario === 'healthy' && home.digests.length > 0 ? reminders : [],
         digests: home.digests.map(d =>
@@ -471,8 +480,100 @@ export function createMockClient(
       );
       return receipt;
     },
-    async answerReminder(id) {
+    async answerReminder(id, save) {
+      const suggested = reminders.find(r => r.id === id);
       reminders = reminders.filter(r => r.id !== id);
+      if (save && suggested) {
+        saved = [
+          ...saved,
+          {
+            id: `rm-${id}`,
+            text: suggested.text,
+            from: suggested.from,
+            at: suggested.at,
+          },
+        ];
+      }
+    },
+
+    async getTasks() {
+      await wait();
+      return {tasks, bookings, activeLimit: 5};
+    },
+    async stopTask(taskId) {
+      tasks = tasks.map(t =>
+        t.id === taskId
+          ? {
+              ...t,
+              status: 'stopped',
+              stopReason: 'cancelled',
+              nextAt: undefined,
+            }
+          : t,
+      );
+    },
+    async resumeTask(taskId) {
+      const fresh = demoTasks().find(t => t.id === taskId);
+      tasks = tasks.map(t =>
+        t.id === taskId
+          ? {
+              ...t,
+              status: 'trying',
+              stopReason: undefined,
+              attempts: fresh?.status === 'stopped' ? [] : t.attempts,
+              nextAt: new Date(Date.now() + 2 * 60000).toISOString(),
+            }
+          : t,
+      );
+    },
+    async pickBookingOption(taskId, option) {
+      tasks = tasks.map(t =>
+        t.id === taskId
+          ? {
+              ...t,
+              ask: option,
+              status: 'calling',
+              stopReason: undefined,
+              offered: undefined,
+            }
+          : t,
+      );
+    },
+    async leaveTask(taskId) {
+      tasks = tasks.filter(t => t.id !== taskId);
+    },
+    async answerBooking(bookingId, approve) {
+      bookings = bookings.map(b =>
+        b.id === bookingId
+          ? {...b, state: approve ? 'approved' : 'declined'}
+          : b,
+      );
+    },
+
+    async getReminders() {
+      await wait();
+      return [...saved].sort((a, b) => a.at.localeCompare(b.at));
+    },
+    async snoozeReminder(id) {
+      saved = saved.map(r =>
+        r.id === id
+          ? {...r, at: new Date(Date.now() + 3600000).toISOString()}
+          : r,
+      );
+    },
+    async completeReminder(id) {
+      const reminder = saved.find(r => r.id === id);
+      if (reminder) {
+        removedReminders.set(id, reminder);
+        saved = saved.filter(r => r.id !== id);
+      }
+    },
+    async restoreReminder(id) {
+      const reminder = removedReminders.get(id);
+      if (reminder) {
+        removedReminders.delete(id);
+        saved = [...saved, reminder];
+      }
     },
 
     async startQuiet(until) {
@@ -536,8 +637,69 @@ export function createMockClient(
         answer:
           'You’re at work 9 to 5 on weekdays. You’re at the gym 6 to 7 in the morning. You’re looking for a home loan this month.',
       };
+      const nine = new Date();
+      nine.setHours(21, 0, 0, 0);
+      const keepTrying: VoiceScript = {
+        kind: 'action',
+        utterance: 'Keep trying Priya and tell her 7 pm works',
+        readBack: [],
+        draft: {
+          who: 'Priya Sharma',
+          number: '+919876548832',
+          what: 'Tell her 7 pm works',
+          mode: 'message',
+          until: nine.toISOString(),
+          maxAttempts: 8,
+        },
+        apply: () => {
+          tasks = [
+            {
+              id: `tv${tasks.length}`,
+              kind: 'retry',
+              who: 'Priya Sharma',
+              number: '+919876548832',
+              ask: 'Tell her 7 pm works',
+              status: 'trying',
+              attempts: [],
+              maxAttempts: 8,
+              nextAt: new Date().toISOString(),
+            },
+            ...tasks,
+          ];
+        },
+        done: 'I’ll keep trying Priya until 9 pm.',
+      };
+      const bookHaircut: VoiceScript = {
+        kind: 'action',
+        utterance: 'Book a haircut at Looks on Saturday after 4',
+        readBack: [],
+        chips: [
+          'Looks Salon',
+          'Haircut',
+          'Saturday',
+          'After 4 pm',
+          'Can shift by an hour',
+        ],
+        apply: () => {
+          tasks = [
+            {
+              id: `tb${tasks.length}`,
+              kind: 'booking',
+              who: 'Looks Salon',
+              ask: 'Haircut on Saturday after 4 pm',
+              status: 'calling',
+              attempts: [],
+              maxAttempts: 8,
+            },
+            ...tasks,
+          ];
+        },
+        done: 'I’ll call Looks Salon when they open.',
+      };
       const home: VoiceScript[] = [
         addPriority,
+        keepTrying,
+        bookHaircut,
         {
           kind: 'action',
           utterance: 'Don’t disturb me for two hours',

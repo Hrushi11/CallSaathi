@@ -22,6 +22,7 @@ import {Sheet} from '../../components/Sheet';
 import {Skeleton} from '../../components/Skeleton';
 import {StateLine, StateLineKind} from '../../components/StateLine';
 import {ReminderSuggestionCard} from '../../components/SuggestionCards';
+import {ApprovalCard} from '../../components/TaskCards';
 import {useUndoBar} from '../../components/UndoBar';
 import {Strip} from '../../components/Strip';
 import {Text} from '../../components/Text';
@@ -222,6 +223,16 @@ export function HomeScreen({
             : null}
         </View>
       ) : null}
+      {(data.pendingBookings ?? []).map(b => (
+        <View key={b.id} style={{marginTop: metrics.cardGap}}>
+          <ApprovalCard
+            booking={b}
+            onAnswer={(x, approve) => {
+              api.answerBooking(x.id, approve).then(refresh).catch(failed);
+            }}
+          />
+        </View>
+      ))}
       {(data.suggestedReminders ?? []).map(r => (
         <View key={r.id} style={{marginTop: metrics.cardGap}}>
           <ReminderSuggestionCard

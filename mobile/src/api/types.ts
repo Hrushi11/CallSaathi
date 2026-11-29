@@ -32,6 +32,8 @@ export type HomeData = {
   lastUpdatedAt?: string;
   /** Reminders suggested from calls, awaiting a yes or no (TSK-2). */
   suggestedReminders?: SuggestedReminder[];
+  /** Bookings waiting for a yes (APT-4). */
+  pendingBookings?: Booking[];
   /** Set while Do Not Disturb is on. Every session has an end (DND-8). */
   quiet?: {until: string};
   /** First names of priority contacts, who ring in every mode. */
@@ -50,6 +52,70 @@ export type FamilySummary = {
   status: {kind: 'protected'} | {kind: 'not_answering'; since: string};
   screenedThisWeek: number;
   scamsStopped?: {count: number; lastAt: string};
+};
+
+/** What a retry task will do, shown before the user says Start (RTY-1). */
+export type TaskDraft = {
+  who: string;
+  number: string;
+  /** The message in the user's own words. */
+  what: string;
+  mode: 'message' | 'connect';
+  until: string;
+  maxAttempts: number;
+};
+
+export type Task = {
+  id: string;
+  kind: 'retry' | 'booking';
+  /** The person or business being called. */
+  who: string;
+  number?: string;
+  /** The task in the user's own words. */
+  ask: string;
+  status: 'trying' | 'calling' | 'paused' | 'reached' | 'stopped';
+  /** One entry per attempt made; `failed` marks one that went wrong. */
+  attempts: {failed?: boolean}[];
+  maxAttempts: number;
+  nextAt?: string;
+  /** Quiet hours: no calls between 9 pm and 8 am (RTY-4). */
+  pausedUntil?: string;
+  /** Something worth saying about the last attempt. */
+  note?: 'wrong_person' | 'voicemail' | 'menu';
+  /** What the person said, quoted, once reached (RTY-7). */
+  reply?: string;
+  /** Why it stopped, always stated in words (RTY-9). */
+  stopReason?: 'they_called' | 'cancelled' | 'limit' | 'no_fit';
+  /** Booking only: what the business offered when nothing fitted (APT-9). */
+  offered?: string[];
+};
+
+export type Booking = {
+  id: string;
+  at: string;
+  minutes: number;
+  who: string;
+  number: string;
+  why: string;
+  where: string;
+  state: 'awaiting' | 'approved' | 'declined' | 'moved' | 'expired';
+  /** Set when the caller moved it: the time it used to be. */
+  previousAt?: string;
+};
+
+export type TasksData = {
+  tasks: Task[];
+  bookings: Booking[];
+  /** At most this many tasks may run at once (RTY-11). */
+  activeLimit: number;
+};
+
+export type Reminder = {
+  id: string;
+  text: string;
+  /** Whose call it came from, when it came from a call. */
+  from?: string;
+  at: string;
 };
 
 /** A call the agent is putting through, shown before the user answers. */
@@ -73,6 +139,10 @@ export type VoiceState =
   /** Not understood. The session returns to listening by itself. */
   | {phase: 'error'}
   | {phase: 'refusal'; text: string; reason: string}
+  /** A retry task read back in full before any call is placed (P-36). */
+  | {phase: 'confirmingTask'; draft: TaskDraft}
+  /** An outbound booking read back before calling the business (P-38). */
+  | {phase: 'confirmingBooking'; chips: string[]}
   /** One clarifying question, never two in a row (SET-4). */
   | {phase: 'choosing'; question: string; options: VoiceOption[]}
   | {phase: 'done'};
@@ -309,6 +379,22 @@ export interface ApiClient {
   answerIncoming(id: string, choice: 'answer' | 'message'): Promise<void>;
 
   openVoiceSession(intent: VoiceIntent): VoiceSession;
+
+  getTasks(): Promise<TasksData>;
+  stopTask(taskId: string): Promise<void>;
+  /** Undo a stop, or "Try again tomorrow". */
+  resumeTask(taskId: string): Promise<void>;
+  /** Nothing fitted: book one of the options the business offered. */
+  pickBookingOption(taskId: string, option: string): Promise<void>;
+  /** Nothing fitted: leave it. Nothing was booked. */
+  leaveTask(taskId: string): Promise<void>;
+  answerBooking(bookingId: string, approve: boolean): Promise<void>;
+
+  getReminders(): Promise<Reminder[]>;
+  /** "Later": ask again in an hour. */
+  snoozeReminder(id: string): Promise<void>;
+  completeReminder(id: string): Promise<void>;
+  restoreReminder(id: string): Promise<void>;
 
   onboarding: OnboardingApi;
 }

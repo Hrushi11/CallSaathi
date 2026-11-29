@@ -15,6 +15,7 @@ import {useTheme} from '../theme/ThemeProvider';
 import {motion} from '../theme/tokens';
 import {Button} from './Button';
 import {Icon} from './Icon';
+import {BookingReadBack, TaskConfirmation} from './TaskCards';
 import {Text} from './Text';
 
 const BARS = 24;
@@ -392,6 +393,35 @@ export function VoiceOverlay({session, onClose}: Props) {
         </View>
       );
       break;
+    case 'confirmingTask':
+    case 'confirmingBooking': {
+      const task = state.phase === 'confirmingTask';
+      top = task ? (
+        <TaskConfirmation draft={state.draft} />
+      ) : (
+        <BookingReadBack
+          chips={state.chips}
+          onChange={() => session.confirm(false)}
+        />
+      );
+      bottom = (
+        <View style={styles.stretch}>
+          <Button
+            testID="voice-yes"
+            label={task ? strings.taskConfirm.start : strings.booking.callThem}
+            onPress={() => session.confirm(true)}
+          />
+          <View style={styles.gap} />
+          <Button
+            testID="voice-no"
+            kind="outline"
+            label={strings.taskConfirm.change}
+            onPress={() => session.confirm(false)}
+          />
+        </View>
+      );
+      break;
+    }
     case 'choosing':
       top = (
         <Disambiguation

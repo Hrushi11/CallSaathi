@@ -22,8 +22,9 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | UI-3 | Rules, You hub, People, Blocked, What Saathi knows, suggestion cards | **Built** |
 | UI-4 | Voice overlay, guardian Home card, Do Not Disturb, put-through screen | **Built** |
 | UI-5 | Onboarding: promise to "You're set up" | **Built** |
-| UI-6 | Tasks, bookings, reminders | Next |
-| UI-7 to UI-10 | Remaining screens | Planned |
+| UI-6 | Tasks, task confirmation, booking approval, outbound booking, reminders | **Built** |
+| UI-7 | Family | Next |
+| UI-8 to UI-10 | Remaining screens | Planned |
 | B-0 to B-6 | Backend | Planned |
 
 ## Part A · React Native UI
@@ -55,14 +56,15 @@ These need native code, a backend or a later part, and are wired in the part nam
 | --- | --- |
 | Real recordings. The mock plays one short sample tone for every call | B-6 |
 | Digest audio on Home | B-6 |
-| "Reply" and "Remind me" on a call | UI-6 (reminders), AI part |
+| "Reply" and "Remind me" on a call | AI part (they are voice actions) |
+| "Change the time" on a reminder, and "Change" on a suggested reminder | Needs a time picker; not designed |
+| The due-reminder notification (P-39) | UI-10 |
 | The voice overlay plays a scripted exchange: no microphone, recognition or speech | AI part (B-4 interfaces) |
 | The put-through screen is raised by mock data, and Answer and Message only dismiss it | Native incoming-call handling, after B-7 |
 | Do Not Disturb's persistent notification | UI-10 |
 | Guardian card: "See what I can see" and "Help … fix it" | UI-7 |
 | "Grant" on a rule that needs a permission; "change" contact scope | Kotlin modules, UI-5 |
-| "Change" the time on a suggested reminder | UI-6 |
-| Seven You destinations (Tasks, Reminders, Family, and the settings) open a "not built yet" screen | UI-6, UI-7, UI-9 |
+| Five You destinations (Family and the settings) open a "not built yet" screen | UI-7, UI-9 |
 | Microphone capture and live transcript | AI part |
 | Setup's phone-side steps are simulated: no SMS code is sent, "Allow" shows no system dialog, no forwarding code is dialled, no test call is placed | Kotlin modules in an Expo development build and the backend, after B-6 |
 | "Show me how" (Wi-Fi calling) and "Change my voice" in setup | UI-9 |
@@ -81,6 +83,7 @@ Review these in `mobile/src/strings.ts`; each is marked there with a "Not in the
 - What Saathi knows: the empty line and "Deleted".
 - Suggested reminder: "Reminder saved".
 - Setup: a screen asking for the user's name (no screen in the specs collects it, but the greeting needs it), the lines under the three contact-scope choices, the "what stops working" lists for microphone, contacts and notifications, the operator picker, the "Set it by hand" screen, the typed-rules field, and the step names in the resume strip other than "call forwarding".
+- Tasks and bookings: wherever DESIGN_SPEC writes "her", "him" or "he" about a person being called or booking (P-36, P-37), the app uses the name or "they". Also written here: "They called you directly", "You stopped this", "Nothing running.", the declined-booking line, and the toasts after Stop, "Try again tomorrow", "Later" and "Done".
 - Voice overlay: a "Close" button and "Say it again" after a refusal.
 - Do Not Disturb: the durations behind "Choose" (3, 4, 6, 8, 12 hours), and "End now" in a sheet opened from the quiet state line.
 - Guardian card: "Help Amma fix it" uses the parent's name where DESIGN_SPEC says "Help her fix it", so the app does not assume a pronoun.
