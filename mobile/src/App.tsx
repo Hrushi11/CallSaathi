@@ -113,6 +113,23 @@ function Shell({dev, onboarding, senior}: ShellProps) {
               Send sample notifications
             </Text>
           </Pressable>
+          {Platform.OS === 'ios'
+            ? iosSettingsLinks.map((link, i) => (
+                // To find which address lands on Mobile Service on this iOS version.
+                <Pressable
+                  key={link}
+                  testID={`dev-link-${i}`}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    Linking.openURL(link).catch(() => {});
+                  }}
+                  style={{minHeight: 44, justifyContent: 'center'}}>
+                  <Text variant="body" color="accent">
+                    {`Settings link ${i + 1}: ${link}`}
+                  </Text>
+                </Pressable>
+              ))
+            : null}
           {(dev.live ? (['live', ...scenarios] as Source[]) : scenarios).map(
             s => (
               <Pressable
