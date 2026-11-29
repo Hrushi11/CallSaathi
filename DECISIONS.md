@@ -104,6 +104,7 @@ All of it is marked "Not in the specs" in `mobile/src/strings.ts`. Decided by Cl
 | D-59 | Which screens use the real backend? | Home, Calls and Rules. Everything else (people, tasks, family, settings, voice, setup) still runs on the app's built-in data, shown empty | The backend has no data for them yet; empty is more honest than invented | Claude |
 | D-60 | Undo after deleting a call or a rule, on the real backend | Not available: the server deletes for good, and Undo reports that it could not | Keeping deleted content around to make Undo work is the wrong default for call data | Claude |
 | D-61 | The agent's WebSocket accepts any connection | Left open, as in the working test, so the Exotel flow you already configured keeps working | Anyone who learns the tunnel address could open a call and spend OpenAI credit. Add `?key=<STREAM_SECRET>` to the applet URL and a check in `agent.py` before the address is shared | Claude |
+| D-62 | The "Show me how" link under "Switch off Wi-Fi calling first" (P-08) | Renamed "Open phone settings" and it opens the phone's settings, with the path to the switch written above it | Android opens the Wi-Fi calling screen, or the mobile-network screen where that is missing. iOS gives apps no supported way to open a specific settings page, so it tries the mobile-service page and otherwise lands on the app's own settings page | Neevesh |
 | D-39 | Who builds the AI (speech recognition, speech, dialogue, scam classifier)? | Hrushikesh. The app has interfaces and scripted stand-ins only | — | Neevesh |
 
 ## Still open

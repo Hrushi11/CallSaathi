@@ -8,6 +8,7 @@ import {Icon} from '../../components/Icon';
 import {Sheet} from '../../components/Sheet';
 import {Text} from '../../components/Text';
 import {useUndoBar} from '../../components/UndoBar';
+import {openWifiCallingSettings, wifiCallingPath} from '../../lib/wifiCalling';
 import {strings} from '../../strings';
 import {useTheme} from '../../theme/ThemeProvider';
 import {StepLayout} from './StepLayout';
@@ -288,13 +289,26 @@ export function ForwardingStep({
           },
         ]}>
         <Text variant="body">{s.wifi}</Text>
+        <Text variant="caption" color="inkMuted" style={styles.path}>
+          {wifiCallingPath()}
+        </Text>
         <Text
+          testID="fwd-open-settings"
           variant="body"
           weight="500"
           color="accent"
           accessibilityRole="link"
-          onPress={() => notify({text: strings.notBuilt(s.showMe)})}>
-          {s.showMe}
+          style={styles.settingsLink}
+          onPress={() => {
+            openWifiCallingSettings()
+              .then(where => {
+                if (!where) {
+                  notify({text: `${s.settingsFailed} ${wifiCallingPath()}`});
+                }
+              })
+              .catch(() => {});
+          }}>
+          {s.openSettings}
         </Text>
       </View>
       <ForwardingStrip
@@ -338,6 +352,8 @@ const styles = StyleSheet.create({
   gapSm: {marginTop: 8},
   gapXl: {marginTop: 24},
   wifi: {marginTop: 16, marginBottom: 16},
+  path: {marginTop: 4},
+  settingsLink: {marginTop: 8, paddingVertical: 6},
   conditionRow: {minHeight: 64, flexDirection: 'row', alignItems: 'center'},
   conditionLabel: {flex: 1, marginLeft: 12},
   ring: {width: 20, height: 20, borderRadius: 10, margin: 2},

@@ -326,6 +326,8 @@ describe('ForwardingStep (P-08)', () => {
     const c = client();
     await renderScreen(<Harness api={c} onTest={onTest} />, c);
     expect(screen.getByText('Switch off Wi-Fi calling first.')).toBeTruthy();
+    expect(screen.getByText('Open phone settings ›')).toBeTruthy();
+    expect(screen.queryByText(/Show me how/)).toBeNull();
     expect(screen.queryByTestId('fwd-test')).toBeNull();
     await fireEvent.press(screen.getByTestId('fwd-turn-on'));
     expect(await screen.findByTestId('fwd-test')).toBeTruthy();

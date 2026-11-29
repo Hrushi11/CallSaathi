@@ -449,7 +449,9 @@ export const strings = {
       on: (operator: string) => `On ${operator} · `,
       change: 'change',
       wifi: 'Switch off Wi-Fi calling first.',
-      showMe: 'Show me how ›',
+      // DESIGN_SPEC says "Show me how"; this opens the phone's settings instead.
+      openSettings: 'Open phone settings ›',
+      settingsFailed: 'I couldn’t open settings. Go there yourself:',
       condition: {
         busy: 'When you’re busy',
         no_answer: 'When you don’t answer',
