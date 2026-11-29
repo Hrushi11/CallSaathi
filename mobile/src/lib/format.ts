@@ -94,6 +94,14 @@ export function maskNumber(e164: string): string {
   return m ? `+91 ${m[1]}••• ${m[2]}` : e164;
 }
 
+/** Whole minutes from `iso` until now; never negative. */
+export function minutesSince(iso: string, now: Date = new Date()): number {
+  return Math.max(
+    0,
+    Math.round((now.getTime() - new Date(iso).getTime()) / 60000),
+  );
+}
+
 /** WCAG relative-luminance contrast ratio between two #RRGGBB colours. */
 export function contrastRatio(a: string, b: string): number {
   const lum = (hex: string) => {

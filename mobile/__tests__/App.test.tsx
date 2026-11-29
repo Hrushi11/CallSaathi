@@ -45,9 +45,7 @@ describe('App shell', () => {
     await render(<App client={createMockClient('healthy', 0)} />);
     await screen.findByText('Answering your calls');
     await fireEvent.press(screen.getAllByText('You')[0]);
-    await fireEvent.press(await screen.findByTestId('you-privacy'));
-    expect(
-      await screen.findByText('Privacy and recordings is not built yet.'),
-    ).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId('you-help'));
+    expect(await screen.findByText('Help is not built yet.')).toBeTruthy();
   });
 });

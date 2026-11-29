@@ -468,6 +468,16 @@ export interface ApiClient {
   /** Resolves with the sentence spoken to the parent about the change. */
   setFamilyRuleActive(ruleId: string, active: boolean): Promise<{told: string}>;
 
+  getSettings(): Promise<Settings>;
+  /** Applies a partial change and resolves with the settings as they now stand. */
+  updateSettings(patch: Partial<Settings>): Promise<Settings>;
+  /** Builds the export file. Resolves when it is ready to save (US-PRV-6). */
+  prepareExport(): Promise<void>;
+  deleteRecordings(): Promise<void>;
+  /** Turns off one forwarding condition on the operator (US-ACC-7). */
+  deactivateForwarding(condition: ForwardCondition): Promise<boolean>;
+  deleteAccount(): Promise<void>;
+
   /** Senior mode: everything the senior's three-button app shows. */
   getSenior(): Promise<SeniorData>;
   /** Answers the full-screen prompt on show; `choice` is the button's key. */
@@ -584,3 +594,44 @@ export interface OnboardingApi {
   greeting(name: string): {text: string; audio: AudioRef; durationSec: number};
   complete(): Promise<void>;
 }
+
+/** Days to keep something. 0 means it is never written to storage at all. */
+export type Retention = 0 | 7 | 30 | 90;
+
+export type Voice = {
+  id: string;
+  name: string;
+  /** In the words callers hear, e.g. "a woman's voice". */
+  description: string;
+  language: LanguageCode;
+};
+
+export type RhythmPreset = 'two_hourly' | 'lunch_and_six' | 'evening';
+
+export type Settings = {
+  userName: string;
+  /** The language the agent speaks to the user in. */
+  language: LanguageCode;
+  /** Languages callers may speak; set separately, never merged (LNG-4). */
+  callerLanguages: LanguageCode[];
+  voiceId: string;
+  voices: Voice[];
+  audioRetention: Retention;
+  transcriptRetention: Retention;
+  choices: ConsentChoices;
+  forwarding: {
+    operator: Operator;
+    /** The number the agent answers on. */
+    number: string;
+    checkedAt: string;
+    conditions: Record<ForwardCondition, 'done' | 'failed'>;
+  };
+  rhythm: {preset: RhythmPreset; autoPlay: boolean; holdInMeetings: boolean};
+  plan: {
+    pricePerMonth: number;
+    renewsOn: string;
+    paidWith: string;
+    payees: {name: string; price?: number}[];
+    pausedUntil?: string;
+  };
+};

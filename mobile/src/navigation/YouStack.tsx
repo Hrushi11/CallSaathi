@@ -2,14 +2,28 @@ import {
   NativeStackScreenProps,
   createNativeStackNavigator,
 } from '@react-navigation/native-stack';
-import React from 'react';
+import React, {useCallback} from 'react';
 import {View} from 'react-native';
 import {ScreenHeader} from '../components/ScreenHeader';
 import {Text} from '../components/Text';
 import {useVoice} from '../components/VoiceProvider';
+import {useApi} from '../api/ApiProvider';
+import {useSession} from '../lib/session';
 import {useFocusToken} from '../lib/useFocusToken';
+import {useLoad} from '../lib/useLoad';
 import {FamilyRulesScreen} from '../screens/family/FamilyRulesScreen';
 import {FamilyScreen} from '../screens/family/FamilyScreen';
+import {
+  DeleteAccountScreen,
+  ExportScreen,
+} from '../screens/settings/DataScreens';
+import {
+  ForwardingScreen,
+  RhythmScreen,
+} from '../screens/settings/ForwardingScreens';
+import {LanguagesScreen} from '../screens/settings/LanguagesScreen';
+import {PlanScreen} from '../screens/settings/PlanScreen';
+import {PrivacyScreen} from '../screens/settings/PrivacyScreen';
 import {BlockedScreen} from '../screens/you/BlockedScreen';
 import {KnowsScreen} from '../screens/you/KnowsScreen';
 import {PeopleScreen} from '../screens/you/PeopleScreen';
@@ -28,6 +42,13 @@ export type YouStackParams = {
   Reminders: undefined;
   Family: undefined;
   FamilyRules: {name: string};
+  Languages: undefined;
+  Rhythm: undefined;
+  Forwarding: undefined;
+  Privacy: undefined;
+  Plan: undefined;
+  Export: undefined;
+  DeleteAccount: undefined;
   /** A destination whose screen lands in a later part of BUILD_PLAN.md. */
   Later: {destination: YouDestination};
 };
@@ -54,6 +75,16 @@ function HubRoute({navigation}: P<'YouHub'>) {
           navigation.navigate('Reminders');
         } else if (destination === 'family') {
           navigation.navigate('Family');
+        } else if (destination === 'languages') {
+          navigation.navigate('Languages');
+        } else if (destination === 'rhythm') {
+          navigation.navigate('Rhythm');
+        } else if (destination === 'forwarding') {
+          navigation.navigate('Forwarding');
+        } else if (destination === 'privacy') {
+          navigation.navigate('Privacy');
+        } else if (destination === 'plan') {
+          navigation.navigate('Plan');
         } else {
           navigation.navigate('Later', {destination});
         }
@@ -125,6 +156,51 @@ function FamilyRulesRoute({navigation, route}: P<'FamilyRules'>) {
   );
 }
 
+function LanguagesRoute({navigation}: P<'Languages'>) {
+  return <LanguagesScreen onBack={() => navigation.goBack()} />;
+}
+
+function RhythmRoute({navigation}: P<'Rhythm'>) {
+  return <RhythmScreen onBack={() => navigation.goBack()} />;
+}
+
+function ForwardingRoute({navigation}: P<'Forwarding'>) {
+  return <ForwardingScreen onBack={() => navigation.goBack()} />;
+}
+
+function PrivacyRoute({navigation}: P<'Privacy'>) {
+  return (
+    <PrivacyScreen
+      onBack={() => navigation.goBack()}
+      onExport={() => navigation.navigate('Export')}
+      onDeleteAccount={() => navigation.navigate('DeleteAccount')}
+    />
+  );
+}
+
+function PlanRoute({navigation}: P<'Plan'>) {
+  return <PlanScreen onBack={() => navigation.goBack()} />;
+}
+
+function ExportRoute({navigation}: P<'Export'>) {
+  return <ExportScreen onBack={() => navigation.goBack()} />;
+}
+
+function DeleteAccountRoute({navigation}: P<'DeleteAccount'>) {
+  const api = useApi();
+  const session = useSession();
+  const fetcher = useCallback(() => api.getFamily(), [api]);
+  const {state} = useLoad(fetcher);
+  const family = state.phase === 'ready' ? state.data : undefined;
+  return (
+    <DeleteAccountScreen
+      onBack={() => navigation.goBack()}
+      parentName={family?.state === 'linked' ? family.summary.name : undefined}
+      onDeleted={session.onAccountDeleted}
+    />
+  );
+}
+
 function LaterRoute({navigation, route}: P<'Later'>) {
   const {colors, metrics} = useTheme();
   const name = strings.you[route.params.destination];
@@ -151,6 +227,13 @@ export function YouStack() {
       <Stack.Screen name="Reminders" component={RemindersRoute} />
       <Stack.Screen name="Family" component={FamilyRoute} />
       <Stack.Screen name="FamilyRules" component={FamilyRulesRoute} />
+      <Stack.Screen name="Languages" component={LanguagesRoute} />
+      <Stack.Screen name="Rhythm" component={RhythmRoute} />
+      <Stack.Screen name="Forwarding" component={ForwardingRoute} />
+      <Stack.Screen name="Privacy" component={PrivacyRoute} />
+      <Stack.Screen name="Plan" component={PlanRoute} />
+      <Stack.Screen name="Export" component={ExportRoute} />
+      <Stack.Screen name="DeleteAccount" component={DeleteAccountRoute} />
       <Stack.Screen name="Later" component={LaterRoute} />
     </Stack.Navigator>
   );

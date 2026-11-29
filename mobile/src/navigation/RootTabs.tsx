@@ -44,17 +44,16 @@ function HomeTab() {
   const later = (name: string) => () => notify({text: strings.notBuilt(name)});
   const navigation = useNavigation();
   // Family lives inside the You tab; it never gets a tab of its own.
-  const openFamily = () =>
-    navigation.navigate(
-      ...(['You', {screen: 'Family', initial: false}] as never),
-    );
+  const openInYou = (screen: string) => () =>
+    navigation.navigate(...(['You', {screen, initial: false}] as never));
+  const openFamily = openInYou('Family');
   return (
     <HomeScreen
       refreshToken={useFocusToken() + voice.epoch}
       actions={{
         onTalk: () => voice.talk('home'),
-        onRepairForwarding: later(strings.repair.simAction),
-        onRenew: later(strings.repair.planAction),
+        onRepairForwarding: openInYou('Forwarding'),
+        onRenew: openInYou('Plan'),
         onDemoCall: later(strings.home.tryDemo),
         onFamilyDetails: openFamily,
         onHelpFamily: openFamily,

@@ -1,110 +1,113 @@
 """
-AI phone agent: Exotel streams the call audio here over a WebSocket,
-Sarvam does speech-to-text -> LLM -> text-to-speech, audio goes back to the caller.
+Minimal Exotel Voicebot test - no AI, no API keys.
 
-Run:   python agent.py --transport exotel
-Then:  ngrok http 7860   and put wss://<ngrok-host>/ws in Exotel's Voicebot applet.
+What it does on each call:
+  1. Prints every event Exotel sends (connected, start, media, dtmf, stop)
+  2. Shows a live volume bar in the terminal when your friend talks
+  3. Plays your friend's voice back to them ~1 second later (echo)
+  4. Saves the call audio as call_<id>.wav so you can listen afterwards
+
+Setup:
+  pip install websockets
+  python echo_test.py
+  ngrok http 7860
+  Put wss://<ngrok-host>/ws in the Voicebot applet's URL.
 """
-import os
+import asyncio
+import base64
+import json
+import math
+import wave
+from array import array
 
-from dotenv import load_dotenv
-from loguru import logger
+from websockets.asyncio.server import serve
 
-from pipecat.frames.frames import LLMRunFrame
-from pipecat.pipeline.pipeline import Pipeline
-from pipecat.pipeline.worker import PipelineParams, PipelineWorker
-from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
-from pipecat.runner.types import RunnerArguments
-from pipecat.runner.utils import create_transport
-from pipecat.services.sarvam.llm import SarvamLLMService
-from pipecat.services.sarvam.stt import SarvamSTTService
-from pipecat.services.sarvam.tts import SarvamTTSService
-from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
-from pipecat.workers.runner import WorkerRunner
-
-load_dotenv(override=True)
-
-SAMPLE_RATE = 8000  # Exotel's default stream rate; change all at once if you use ?sample-rate=
-API_KEY = os.getenv("SARVAM_API_KEY")
-
-# Edit this to change how your assistant behaves on calls.
-SYSTEM_PROMPT = (
-    "You are answering phone calls on behalf of the owner of this number, who is unavailable. "
-    "Be polite and brief. Ask the caller's name and the reason for the call, "
-    "and tell them the message will be passed on."
-)
+PORT = 7860
+SAMPLE_RATE = 8000            # Exotel default: 8 kHz, 16-bit, mono, little-endian PCM
+BYTES_PER_SEC = SAMPLE_RATE * 2
+ECHO_DELAY_SEC = 1.0
+CHUNK = 3200                  # 200 ms; Exotel wants outgoing chunks in multiples of 320 bytes
 
 
-async def bot(runner_args: RunnerArguments):
-    # Detects Exotel's handshake and sets up the right audio serializer.
-    transport = await create_transport(
-        runner_args,
-        {"exotel": lambda: FastAPIWebsocketParams(audio_in_enabled=True, audio_out_enabled=True)},
-    )
+def volume_bar(pcm: bytes) -> str:
+    samples = array("h", pcm)
+    if not samples:
+        return ""
+    rms = math.sqrt(sum(s * s for s in samples) / len(samples))
+    level = min(int(rms / 500), 40)
+    return "#" * level
 
-    stt = SarvamSTTService(
-        api_key=API_KEY,
-        settings=SarvamSTTService.Settings(
-            language="unknown",  # auto-detect Hindi/English/Tamil/etc. per sentence
-            vad_signals=True,    # lets Sarvam decide when the caller stopped talking
-        ),
-    )
-    llm = SarvamLLMService(
-        api_key=API_KEY,
-        settings=SarvamLLMService.Settings(model="sarvam-105b"),
-    )
-    tts = SarvamTTSService(
-        api_key=API_KEY,
-        settings=SarvamTTSService.Settings(
-            model="bulbul:v4-flash",
-            voice="simran_en_customer",
-            language="en-IN",
-        ),
-        sample_rate=SAMPLE_RATE,
-    )
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    context = LLMContext(messages)
-    aggregator = LLMContextAggregatorPair(context)
+async def handle_call(ws):
+    print("\n=== WebSocket connected ===")
+    stream_sid = None
+    recording = bytearray()
+    echo_buffer = bytearray()
+    wav_name = "call_unknown.wav"
 
-    pipeline = Pipeline([
-        transport.input(),     # caller audio in
-        stt,
-        aggregator.user(),
-        llm,
-        tts,
-        transport.output(),    # AI audio out
-        aggregator.assistant(),
-    ])
+    try:
+        async for raw in ws:
+            msg = json.loads(raw)
+            event = msg.get("event")
 
-    worker = PipelineWorker(
-        pipeline,
-        params=PipelineParams(audio_in_sample_rate=SAMPLE_RATE, audio_out_sample_rate=SAMPLE_RATE),
-    )
-    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
-    await runner.add_workers(worker)
+            if event == "media":
+                pcm = base64.b64decode(msg["media"]["payload"])
+                recording.extend(pcm)
+                echo_buffer.extend(pcm)
 
-    @transport.event_handler("on_client_connected")
-    async def on_connected(transport, client):
-        logger.info("Call started")
-        messages.append({"role": "system", "content": "Greet the caller now."})
-        await worker.queue_frames([LLMRunFrame()])
+                bar = volume_bar(pcm)
+                print(f"\rvoice |{bar:<40}|", end="", flush=True)
 
-    @transport.event_handler("on_client_disconnected")
-    async def on_disconnected(transport, client):
-        logger.info("Call ended")
-        # Save the transcript so you can read what callers said.
-        with open("call_log.txt", "a", encoding="utf-8") as f:
-            for m in context.get_messages():
-                if m.get("role") in ("user", "assistant"):
-                    f.write(f"{m['role']}: {m.get('content')}\n")
-            f.write("-" * 40 + "\n")
-        await runner.cancel()
+                # Echo: once we have >1s buffered, send audio back in 200 ms chunks
+                while stream_sid and len(echo_buffer) >= ECHO_DELAY_SEC * BYTES_PER_SEC + CHUNK:
+                    out = bytes(echo_buffer[:CHUNK])
+                    del echo_buffer[:CHUNK]
+                    await ws.send(json.dumps({
+                        "event": "media",
+                        "stream_sid": stream_sid,
+                        "media": {"payload": base64.b64encode(out).decode()},
+                    }))
 
-    await runner.run()
+            elif event == "start":
+                start = msg.get("start", {})
+                stream_sid = start.get("stream_sid") or msg.get("stream_sid")
+                call_sid = start.get("call_sid", "unknown")
+                wav_name = f"call_{call_sid}.wav"
+                print(f"[start] stream_sid={stream_sid}")
+                print(f"        from={start.get('from')} to={start.get('to')}")
+                print(f"        format={start.get('media_format')}")
+                print("Talk now - you should hear yourself ~1 second later.")
+
+            elif event == "dtmf":
+                print(f"\n[dtmf] key pressed: {msg.get('dtmf', {}).get('digit')}")
+
+            elif event == "stop":
+                print("\n[stop] call ended by Exotel")
+                break
+
+            else:
+                # 'connected', 'mark', or anything new - print it so you can see the protocol
+                print(f"\n[{event}] {json.dumps(msg)[:300]}")
+
+    except Exception as e:
+        print(f"\n[error] {e}")
+    finally:
+        if recording:
+            with wave.open(wav_name, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(SAMPLE_RATE)
+                w.writeframes(bytes(recording))
+            secs = len(recording) / BYTES_PER_SEC
+            print(f"Saved {secs:.1f}s of audio to {wav_name}")
+        print("=== WebSocket closed ===")
+
+
+async def main():
+    async with serve(handle_call, "0.0.0.0", PORT, max_size=None):
+        print(f"Listening on ws://0.0.0.0:{PORT}  (expose with: ngrok http {PORT})")
+        await asyncio.Future()
 
 
 if __name__ == "__main__":
-    from pipecat.runner.run import main
-    main()
+    asyncio.run(main())

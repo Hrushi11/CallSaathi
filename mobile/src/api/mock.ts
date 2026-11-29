@@ -16,6 +16,7 @@ import {
 } from './mockFamily';
 import {createMockOnboarding} from './mockOnboarding';
 import {SeniorScenario, demoSenior, seniorScenarios} from './mockSenior';
+import {demoSettings} from './mockSettings';
 import {demoBookings, demoSavedReminders, demoTasks} from './mockTasks';
 import {VoiceScript, createScriptedSession} from './mockVoice';
 import {
@@ -68,6 +69,7 @@ export const scenarios = [
   'seniorNoticeReminder',
   'seniorNoticeReport',
   'seniorNoticeLeft',
+  'paused',
 ] as const;
 
 /** Scenarios that show the senior's three-button app. */
@@ -315,6 +317,12 @@ export function createMockClient(
   const removedFacts = new Map<string, (typeof facts)[number]>();
   let suggestions = empty ? [] : demoSuggestions();
   let reminders = demoReminders();
+  let settings = demoSettings(scenario === 'brokenForwarding');
+  if (scenario === 'paused') {
+    const until = new Date();
+    until.setDate(until.getDate() + 7);
+    settings.plan.pausedUntil = until.toISOString();
+  }
   const senior = demoSenior(
     isSenior(scenario) ? (scenario as SeniorScenario) : 'senior',
   );
@@ -846,6 +854,28 @@ export function createMockClient(
       const verb = active ? 'turned on' : 'paused';
       return {told: `Rohan ${verb} “${rule?.sentence ?? ''}”.`};
     },
+
+    async getSettings() {
+      await wait();
+      return settings;
+    },
+    async updateSettings(patch) {
+      settings = {...settings, ...patch};
+      return settings;
+    },
+    async prepareExport() {
+      if (delayMs > 0) {
+        await new Promise<void>(resolve => setTimeout(resolve, delayMs * 8));
+      }
+    },
+    async deleteRecordings() {},
+    async deactivateForwarding() {
+      if (delayMs > 0) {
+        await new Promise<void>(resolve => setTimeout(resolve, delayMs * 3));
+      }
+      return true;
+    },
+    async deleteAccount() {},
 
     async getSenior() {
       await wait();

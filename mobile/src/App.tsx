@@ -27,6 +27,7 @@ import {
   scenarios,
 } from './api/mock';
 import {ApiClient} from './api/types';
+import {SessionContext} from './lib/session';
 import {RootTabs} from './navigation/RootTabs';
 import {ThemeProvider, useTheme} from './theme/ThemeProvider';
 
@@ -128,6 +129,17 @@ export default function App({client, onboarding, senior}: Props) {
     [client, scenario],
   );
 
+  // Deleting the account returns to setup. Only the demo can show that yet.
+  const session = useMemo(
+    () => ({
+      onAccountDeleted: () => {
+        if (!client) {
+          setScenario('onboarding');
+        }
+      },
+    }),
+    [client],
+  );
   const seniorMode = senior ?? (!client && isSenior(scenario));
 
   if (!fontsReady) {
@@ -138,17 +150,19 @@ export default function App({client, onboarding, senior}: Props) {
     <SafeAreaProvider>
       <ThemeProvider scale={seniorMode ? 'senior' : 'default'}>
         <ApiProvider client={api}>
-          <AudioProvider>
-            <Shell
-              dev={dev}
-              senior={seniorMode}
-              onboarding={
-                !client && isOnboarding(scenario)
-                  ? {onDone: () => setScenario('firstRun')}
-                  : onboarding
-              }
-            />
-          </AudioProvider>
+          <SessionContext.Provider value={session}>
+            <AudioProvider>
+              <Shell
+                dev={dev}
+                senior={seniorMode}
+                onboarding={
+                  !client && isOnboarding(scenario)
+                    ? {onDone: () => setScenario('firstRun')}
+                    : onboarding
+                }
+              />
+            </AudioProvider>
+          </SessionContext.Provider>
         </ApiProvider>
       </ThemeProvider>
     </SafeAreaProvider>

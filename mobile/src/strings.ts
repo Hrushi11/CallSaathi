@@ -730,6 +730,137 @@ export const strings = {
     notNow: 'Not now',
     and: (a: string, b: string) => `${a} and ${b}`,
   },
+  // Settings (P-54 to P-58). Lines marked "not in the specs" are listed in DECISIONS.md.
+  set: {
+    languages: {
+      iSpeak: 'I speak to you in',
+      callersMaySpeak: 'Callers may speak',
+      myVoice: 'My voice',
+      voiceRow: (name: string, description: string) =>
+        `${name} — ${description}`,
+      genderNote:
+        'Hindi verbs change with the speaker, so each voice has a fixed gender.',
+      whatCallersHear: 'What callers hear',
+      // Not in the specs.
+      keepOne: 'Callers need at least one language.',
+    },
+    privacy: {
+      keepRecordings: 'Keep recordings for',
+      transcripts: 'Transcripts and summaries',
+      dontKeep: 'Don’t keep them',
+      days: (n: number) => `${n} days`,
+      lostAudio:
+        'I’ll still screen calls and write summaries. You won’t be able to hear what anyone said.',
+      // Not in the specs: the lines under the other choices.
+      keptAudio: (n: number) => `I’ll delete each recording after ${n} days.`,
+      lostText:
+        'I’ll still screen calls and tell you about them. You won’t be able to read them afterwards.',
+      keptText: (n: number) =>
+        `I’ll delete each transcript and summary after ${n} days.`,
+      // Not in the specs: US-PRV-10 asks for a confirmation before choosing zero.
+      confirmZeroTitle: 'Stop keeping recordings?',
+      confirmZero: 'Don’t keep them',
+      yourChoices: 'Your choices',
+      promise:
+        'No one at CallSaathi hears your calls without your say. Every time someone does, it’s logged.',
+      yourData: 'Your data',
+      export: 'Export everything',
+      deleteRecordings: 'Delete all recordings',
+      deleteAccount: 'Delete my account',
+      write: 'Something wrong? Write to us',
+      replyTime: 'We reply within 7 days.',
+      // Not in the specs.
+      deleteRecordingsBody:
+        'Every recording I’ve kept is deleted. Transcripts and summaries stay. This can’t be undone.',
+      recordingsDeleted: 'All recordings deleted',
+    },
+    forwarding: {
+      checked: (ago: string) => `Checked ${ago}`,
+      operator: 'Your operator',
+      number: 'The number I answer on',
+      testNow: 'Test it now',
+      turnBackOn: 'Turn it back on',
+      note: 'I check this every week and after you change your SIM.',
+      // Not in the specs.
+      testPassed: 'Forwarding is working',
+      testFailed: 'That didn’t reach me',
+      minutesAgo: (n: number) =>
+        n < 1 ? 'just now' : `${n} ${n === 1 ? 'minute' : 'minutes'} ago`,
+    },
+    rhythm: {
+      digests: 'Digests',
+      preset: {
+        two_hourly: 'Every two hours, 8 am to 10 pm',
+        // Not in the specs: the other two presets.
+        lunch_and_six: 'At lunch and at 6 pm',
+        evening: 'Once a day, at 6 pm',
+      },
+      ownWords: 'Tell me in your own words',
+      autoPlay: 'Play by itself on headphones and in the car',
+      hold: 'Hold digests during my meetings',
+      always: 'Always interrupt me for',
+      cases: [
+        'An urgent message',
+        'A missed call from an important person',
+        'A delivery at the door',
+        'A deadline within two hours',
+        'A booking waiting for your yes',
+        'A scam alert',
+      ],
+      alwaysNote: 'Scam alerts and urgent messages always reach you.',
+    },
+    plan: {
+      price: (rupees: number) => `₹${rupees} a month`,
+      renews: (date: string) => `Renews on ${date}`,
+      paidWith: (how: string) => `Paid with ${how}`,
+      payingFor: 'Who you’re paying for',
+      payee: (name: string, rupees?: number) =>
+        rupees ? `${name} — ₹${rupees}` : name,
+      payForSomeone: 'Pay for someone else',
+      pause: 'Pause',
+      pauseSaathi: 'Pause Saathi',
+      pauseNote: 'Your rules are kept. Calls go back to ringing normally.',
+      pauseSheet:
+        'I’ll turn forwarding off, and test it again when you come back.',
+      // Not in the specs: the three pause durations and the sheet's button.
+      pauseFor: {week: '1 week', fortnight: '2 weeks', month: '1 month'},
+      pauseStart: 'Pause',
+      changeOrCancel: 'Change or cancel',
+      changePlan: 'Change plan',
+      cancel: 'Cancel',
+      pausedUntil: (date: string) => `Paused until ${date}`,
+      resume: 'Resume now',
+    },
+    export: {
+      title: 'Export everything',
+      body: 'Your rules, your call history, transcripts, summaries and recordings you’ve kept.',
+      prepare: 'Prepare my data',
+      preparing: 'This can take a few minutes',
+      ready: 'Your data is ready',
+      save: 'Save the file',
+    },
+    del: {
+      title: 'Delete your account',
+      consequences: (parent?: string) => [
+        'Your recordings, transcripts and summaries are deleted',
+        'Your rules and important contacts are deleted',
+        ...(parent
+          ? [`${parent}’s link to you ends, and they’ll be told`]
+          : []),
+        'Call forwarding is turned off, so your phone rings normally again',
+        'Scam evidence under an open report is kept until the report closes',
+      ],
+      typeToConfirm: 'Type DELETE to confirm',
+      word: 'DELETE',
+      confirm: 'Delete my account',
+      keep: 'Keep my account',
+      turningOff: 'Turning call forwarding off',
+      // Not in the specs.
+      off: 'off',
+      finished: 'Your account is deleted. Your phone rings normally again.',
+      close: 'Close',
+    },
+  },
   actionFailed: 'I couldn’t do that. Try again.',
   undo: 'Undo',
   keyboardDone: 'Done',
