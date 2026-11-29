@@ -105,8 +105,10 @@ async def handle_call(exotel):
                     await session.on_openai(json.loads(raw))
 
             async def watchdog():
-                # Ends the call when the goodbye has played, or at three minutes.
+                # Ends the call when the goodbye has played, and asks "are
+                # you there?" when the line goes quiet.
                 while not session.should_end():
+                    await session.tick()
                     await asyncio.sleep(0.2)
 
             tasks = [asyncio.create_task(t()) for t in (phone_to_openai, openai_to_phone, watchdog)]

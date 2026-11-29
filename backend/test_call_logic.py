@@ -303,14 +303,95 @@ class CallTest(unittest.TestCase):
         self.assertEqual(to_openai[0]["type"], "input_audio_buffer.append")
         self.assertEqual(len(base64.b64decode(to_openai[0]["audio"])), len(pcm) * 3)
 
-    def test_no_call_runs_past_three_minutes(self):
+    def test_the_backstop_limit_is_ten_minutes(self):
         clock = Clock()
         s, _, _ = session(FakeAPI(start=START), clock)
         run(s.begin(""))
-        clock.t += 179
+        clock.t += 599
         self.assertFalse(s.should_end())
         clock.t += 2
         self.assertTrue(s.should_end())
+
+    def test_a_silent_caller_is_asked_twice_then_told_goodbye(self):
+        clock = Clock()
+        api = FakeAPI(start=START)
+        s, to_openai, _ = session(api, clock)
+
+        def said():
+            return [m["response"]["instructions"] for m in to_openai
+                    if m["type"] == "response.create" and "response" in m]
+
+        async def go():
+            await s.begin("+919000000001")
+            await s.on_openai({"type": "response.created"})
+            await s.on_openai({"type": "response.done"})
+            greeting = len(said())
+
+            clock.t += 4
+            await s.tick()
+            self.assertEqual(len(said()), greeting, "asked before five seconds of quiet")
+
+            for expected in (1, 2):
+                clock.t += 2 if expected == 1 else 6
+                await s.tick()
+                self.assertEqual(len(said()), greeting + expected)
+                self.assertIn("are you still there", said()[-1])
+                await s.tick()  # still waiting for the model: no second ask
+                self.assertEqual(len(said()), greeting + expected)
+                await s.on_openai({"type": "response.created"})
+                await s.on_openai({"type": "response.done"})
+            self.assertIsNone(s.hangup_at)
+
+            clock.t += 6
+            await s.tick()
+            self.assertIn("I'll end the call now", said()[-1])
+            self.assertIsNotNone(s.hangup_at)
+            self.assertEqual(api.finishes[0]["gist"], "The caller stopped responding.")
+            await s.tick()
+            self.assertEqual(len(said()), greeting + 3, "kept talking after goodbye")
+        run(go())
+
+    def test_a_caller_who_answers_is_not_hung_up_on(self):
+        clock = Clock()
+        s, to_openai, _ = session(FakeAPI(start=START), clock)
+
+        def asks():
+            return sum(1 for m in to_openai if m["type"] == "response.create"
+                       and "are you still there" in m.get("response", {}).get("instructions", ""))
+
+        async def go():
+            await s.begin("+919000000001")
+            await s.on_openai({"type": "response.done"})
+            for _ in range(4):  # quiet, asked, then they speak: four times over
+                clock.t += 6
+                await s.tick()
+                await s.on_openai({"type": "response.done"})
+                await s.on_openai({"type": "input_audio_buffer.speech_started"})
+                clock.t += 20  # talking for a long time is not silence
+                await s.tick()
+                await s.on_openai({"type": "input_audio_buffer.speech_stopped"})
+            self.assertEqual(asks(), 4)
+            self.assertIsNone(s.hangup_at)
+        run(go())
+
+    def test_the_agents_own_speech_is_not_counted_as_silence(self):
+        clock = Clock()
+        s, to_openai, _ = session(FakeAPI(start=START), clock)
+
+        async def go():
+            await s.begin("+919000000001")
+            before = len(to_openai)
+            # Eight seconds of speech are sent at once; it is still playing.
+            audio = base64.b64encode(array("h", [0] * 24000 * 8).tobytes()).decode()
+            await s.on_openai({"type": "response.output_audio.delta", "delta": audio})
+            await s.on_openai({"type": "response.done"})
+            clock.t += 7
+            await s.tick()
+            self.assertEqual(len(to_openai), before)
+            clock.t += 7
+            await s.tick()
+            self.assertEqual(len(to_openai), before + 1)
+        run(go())
 
     def test_a_malformed_tool_call_does_not_break_the_call(self):
         api = FakeAPI(start=START)

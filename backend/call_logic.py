@@ -21,8 +21,18 @@ from array import array
 from pathlib import Path
 
 CHUNK = 3200  # 200 ms of 8 kHz audio; Exotel wants multiples of 320 bytes
-MAX_CALL_SECONDS = 180  # no agent call lasts longer than three minutes
+# A call ends when the conversation does, or when the caller goes quiet
+# (below). This is only a backstop against a line that never closes.
+MAX_CALL_SECONDS = 600
 HANGUP_GRACE_SECONDS = 8  # how long to wait for the last words to play
+SILENCE_SECONDS = 5  # quiet for this long, and the agent asks if they are there
+SILENCE_CHECKS = 2  # how many times it asks before saying goodbye
+
+ARE_YOU_THERE = "Say exactly, in the caller's language: \"Hello, are you still there?\""
+NO_ONE_THERE = (
+    "Say exactly, in the caller's language: \"I can't hear anyone, so I'll end the call now. "
+    "Goodbye.\""
+)
 
 # The user's choice of voice, as OpenAI Realtime names them.
 VOICES = {"woman": "marin", "man": "cedar"}
@@ -372,6 +382,12 @@ class CallSession:
         self.hangup_at = None  # when to end the call, once the last words are out
         self.ended = False
         self.started = clock()
+        # Silence: when the line last had sound on it, from either side.
+        self._quiet_since = self.started
+        self._playing_until = self.started
+        self._caller_speaking = False
+        self._responding = False
+        self._checks = 0
         self._out = bytearray()
         self._down = Downsample24kTo8k()
         # Where the call's audio is written when it ends; None keeps none.
@@ -491,7 +507,21 @@ class CallSession:
                 await self._exotel({"event": "mark", "stream_sid": self.stream_sid,
                                     "mark": {"name": "goodbye"}})
 
+        elif t == "response.created":
+            self._responding = True
+
+        elif t == "response.done":
+            self._responding = False
+
+        elif t == "input_audio_buffer.speech_stopped":
+            self._caller_speaking = False
+            self._quiet_since = self.clock()
+
         elif t == "input_audio_buffer.speech_started":
+            # The caller is there: start counting silence afresh.
+            self._caller_speaking = True
+            self._checks = 0
+            self._playing_until = self.clock()
             # The caller started talking: stop the agent's audio on the phone at once.
             self._out.clear()
             self.recorder.interrupted()
@@ -511,6 +541,8 @@ class CallSession:
 
     async def _send_audio(self, pcm: bytes) -> None:
         self.recorder.said(pcm)
+        # Audio is sent faster than it plays: work out when it will finish.
+        self._playing_until = max(self._playing_until, self.clock()) + len(pcm) / 16000
         await self._exotel({
             "event": "media",
             "stream_sid": self.stream_sid,
@@ -569,6 +601,27 @@ class CallSession:
         report["duration_sec"] = int(self.clock() - self.started)
         await self._api(self.api.finish, self.call_id, report)
 
+    # -- silence --
+
+    async def tick(self) -> None:
+        """Called a few times a second. When nobody has made a sound for
+        SILENCE_SECONDS the agent asks whether the caller is still there;
+        after SILENCE_CHECKS unanswered asks it says goodbye and hangs up."""
+        if self.ended or self.hangup_at is not None or self._responding or self._caller_speaking:
+            return
+        now = self.clock()
+        if now - max(self._quiet_since, self._playing_until) < SILENCE_SECONDS:
+            return
+        self._responding = True  # until the model confirms it is speaking
+        self._quiet_since = now
+        if self._checks < SILENCE_CHECKS:
+            self._checks += 1
+            await self._openai({"type": "response.create", "response": {"instructions": ARE_YOU_THERE}})
+            return
+        await self._record({"gist": "The caller stopped responding."} if not self.finished else {})
+        self._hang_up_soon()
+        await self._openai({"type": "response.create", "response": {"instructions": NO_ONE_THERE}})
+
     def _hang_up_soon(self) -> None:
         if self.hangup_at is None:
             self.hangup_at = self.clock() + HANGUP_GRACE_SECONDS
@@ -577,7 +630,7 @@ class CallSession:
 
     def should_end(self) -> bool:
         """True once the call is over: the caller left, the goodbye has
-        played (or its grace period ran out), or three minutes are up."""
+        played (or its grace period ran out), or the backstop limit is reached."""
         now = self.clock()
         if self.hangup_at is not None and now >= self.hangup_at:
             return True
