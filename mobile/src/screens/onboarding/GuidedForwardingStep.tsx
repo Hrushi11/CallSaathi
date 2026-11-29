@@ -6,8 +6,8 @@ import {ForwardCondition} from '../../api/types';
 import {Button} from '../../components/Button';
 import {Text} from '../../components/Text';
 import {useUndoBar} from '../../components/UndoBar';
+import {WifiCallingNotice} from '../../components/WifiCallingNotice';
 import {openDialler} from '../../lib/dialler';
-import {openWifiCallingSettings, wifiCallingPath} from '../../lib/wifiCalling';
 import {strings} from '../../strings';
 import {useTheme} from '../../theme/ThemeProvider';
 import {ForwardingState, ForwardingStrip, conditions} from './ForwardingStep';
@@ -109,31 +109,7 @@ export function GuidedForwardingStep({
         {s.title}
       </Text>
       {index === 0 ? (
-        <View
-          style={[
-            styles.wifi,
-            {
-              padding: metrics.cardPadding,
-              borderRadius: metrics.radiusCard,
-              backgroundColor: colors.attentionWash,
-            },
-          ]}>
-          <Text variant="body">{s.wifi}</Text>
-          <Text variant="caption" color="inkMuted" style={styles.gapXs}>
-            {wifiCallingPath(os)}
-          </Text>
-          <Text
-            variant="body"
-            weight="500"
-            color="accent"
-            accessibilityRole="link"
-            style={styles.link}
-            onPress={() => {
-              openWifiCallingSettings(os).catch(() => {});
-            }}>
-            {s.openSettings}
-          </Text>
-        </View>
+        <WifiCallingNotice os={os} />
       ) : (
         <View style={styles.gapLg} />
       )}
@@ -207,8 +183,6 @@ const styles = StyleSheet.create({
   gapXs: {marginTop: 4},
   gapSm: {marginTop: 12},
   gapLg: {height: 16},
-  wifi: {marginTop: 16, marginBottom: 16},
-  link: {marginTop: 8, paddingVertical: 6},
   step: {marginTop: 24, marginBottom: 4},
   code: {
     minHeight: 64,

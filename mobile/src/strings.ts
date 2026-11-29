@@ -452,6 +452,9 @@ export const strings = {
       // DESIGN_SPEC says "Show me how"; this opens the phone's settings instead.
       openSettings: 'Open phone settings ›',
       settingsFailed: 'I couldn’t open settings. Go there yourself:',
+      // Not in the specs: iOS cannot open the switch itself, so the way is spelt out.
+      iosTitle: 'Switching off Wi-Fi calling',
+      iosOpen: 'Open Settings',
       condition: {
         busy: 'When you’re busy',
         no_answer: 'When you don’t answer',
