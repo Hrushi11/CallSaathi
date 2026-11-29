@@ -47,9 +47,15 @@ type decisionJSON struct {
 // only when put-through is switched on and this number has not just been
 // put through: otherwise it becomes a message the user is told about at once.
 func (a *API) evaluate(r *http.Request, user store.User, caller policy.Caller, c claim, call store.Call) (policy.Decision, error) {
+	d, _, err := a.evaluateWithTier(r, user, caller, c, call)
+	return d, err
+}
+
+// evaluateWithTier also returns the scam tier the decision was made on.
+func (a *API) evaluateWithTier(r *http.Request, user store.User, caller policy.Caller, c claim, call store.Call) (policy.Decision, policy.ScamTier, error) {
 	rules, err := a.Store.PolicyRules(r.Context())
 	if err != nil {
-		return policy.Decision{}, err
+		return policy.Decision{}, policy.NoScam, err
 	}
 	scam := policy.NoScam
 	switch c.Scam {
@@ -57,6 +63,20 @@ func (a *API) evaluate(r *http.Request, user store.User, caller policy.Caller, c
 		scam = policy.LikelyScam
 	case "suspicious":
 		scam = policy.Suspicious
+	}
+	// The independent check's verdict stands beside the voice model's own
+	// flag; the worse of the two is used.
+	strong, guardUp := 0, true
+	if a.Guard != nil && call.ID != "" {
+		a.guard.wait(call.ID, guardWait)
+		if d, err := a.Store.Call(r.Context(), call.ID); err == nil {
+			tier, signals := worstVerdict(d.Verdicts)
+			if tierRank(tier) > tierRank(scam) {
+				scam = tier
+			}
+			strong = signals
+		}
+		guardUp = !a.guard.isDown(call.ID)
 	}
 	d := policy.Evaluate(policy.Context{
 		Now:            a.now(),
@@ -67,24 +87,25 @@ func (a *API) evaluate(r *http.Request, user store.User, caller policy.Caller, c
 		Category:       categories[c.Category],
 		Urgent:         c.Urgent,
 		ClaimsIdentity: c.ClaimsIdentity,
-		// There is no separate scam classifier yet: the voice model's own
-		// flag is all there is. See ADR-010.
-		GuardUp:       true,
+		StrongSignals:  strong,
+		// Without a configured check the voice model's own flag is all
+		// there is (ADR-010), and that counts as up.
+		GuardUp:       guardUp,
 		UserReachable: true,
 	}, rules)
 	if d.Action != policy.AttemptPutThrough && d.Then != policy.AttemptPutThrough {
-		return d, nil
+		return d, scam, nil
 	}
 	allowed := a.PutThrough
 	if allowed {
 		tried, err := a.Store.ConnectedSince(r.Context(), call.CallerNumber, call.ID, a.now().Add(-connectCooldown))
 		if err != nil {
-			return policy.Decision{}, err
+			return policy.Decision{}, scam, err
 		}
 		allowed = !tried
 	}
 	if allowed {
-		return d, nil
+		return d, scam, nil
 	}
 	if d.Action == policy.AttemptPutThrough {
 		d.Action, d.Outcome, d.Nudge = policy.TakeMessage, policy.Message, true
@@ -92,7 +113,7 @@ func (a *API) evaluate(r *http.Request, user store.User, caller policy.Caller, c
 	if d.Then == policy.AttemptPutThrough {
 		d.Then, d.Outcome = policy.TakeMessage, policy.Message
 	}
-	return d, nil
+	return d, scam, nil
 }
 
 func toDecisionJSON(d policy.Decision) decisionJSON {
@@ -152,9 +173,22 @@ func (a *API) startCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audioDays, _ := retention(user)
+	// Calls the user said they are waiting for: the agent may recognise
+	// one, and must never mention the list to a caller.
+	expected := []string{}
+	if facts, err := a.Store.Facts(ctx); err == nil {
+		for _, f := range facts {
+			if f.Section == "expected" {
+				expected = append(expected, f.Text)
+			}
+		}
+	}
 	httpx.JSON(w, http.StatusOK, map[string]any{
-		"call_id": callID,
-		"bounced": bounced,
+		"voice":    voiceOf(user),
+		"now":      now.Format("Monday 2 January 2006, 15:04"),
+		"expected": expected,
+		"call_id":  callID,
+		"bounced":  bounced,
 		// False when the user keeps no audio: the agent then records nothing.
 		"record":   audioDays > 0,
 		"user":     map[string]string{"name": user.Name, "language": user.Language},
@@ -186,6 +220,11 @@ func (a *API) addTurn(w http.ResponseWriter, r *http.Request) {
 	if err := a.Store.AppendTurn(r.Context(), r.PathValue("id"), body.Speaker, text, a.now()); err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	// Each thing the caller says is judged in the background; the agent
+	// is not kept waiting for it.
+	if a.Guard != nil && body.Speaker == "caller" {
+		a.checkCall(r.PathValue("id"))
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -237,6 +276,10 @@ func (a *API) finishCall(w http.ResponseWriter, r *http.Request) {
 		AskedFor       string `json:"asked_for"`
 		DurationSec    int    `json:"duration_sec"`
 		Language       string `json:"language"`
+		// FollowUp is something the user now needs to do, and FollowUpAt
+		// when, if the caller gave a time.
+		FollowUp   string `json:"follow_up"`
+		FollowUpAt string `json:"follow_up_at"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -247,11 +290,12 @@ func (a *API) finishCall(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	d, err := a.evaluate(r, user, caller, body.claim, call.Call)
+	d, tier, err := a.evaluateWithTier(r, user, caller, body.claim, call.Call)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
+	a.guard.forget(call.ID)
 
 	// A message or gist carrying an OTP, PIN, card number or password is
 	// never stored (REL-6). The call is still logged.
@@ -286,12 +330,9 @@ func (a *API) finishCall(w http.ResponseWriter, r *http.Request) {
 		DecidingRule: d.Rule,
 		Gist:         gist,
 	}
-	switch body.Scam {
-	case "likely":
-		end.ScamTier = policy.LikelyScam
-	case "suspicious":
-		end.ScamTier = policy.Suspicious
-	}
+	// The tier recorded is the one the decision was made on: the worse of
+	// the voice model's flag and the independent check.
+	end.ScamTier = tier
 	if end.ScamTier != policy.NoScam {
 		end.ScamClaimed, end.ScamAskedFor = strings.TrimSpace(body.Claimed), strings.TrimSpace(body.AskedFor)
 	}
@@ -305,6 +346,26 @@ func (a *API) finishCall(w http.ResponseWriter, r *http.Request) {
 	if err := a.Store.FinishCall(ctx, call.ID, end); err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	// A commitment heard in the call is offered as a reminder; nothing is
+	// saved until the user says yes (TSK-1, TSK-2). Never from a call that
+	// was declined or looked like a scam.
+	if followUp := strings.TrimSpace(body.FollowUp); followUp != "" && len(followUp) <= 200 &&
+		tier == policy.NoScam && d.Outcome != policy.Declined && !policy.ContainsSecret(followUp) {
+		from := strings.TrimSpace(body.CallerName)
+		if contact, err := a.Store.Contact(ctx, call.ContactID); err == nil {
+			from = firstName(contact.Name)
+		}
+		if from == "" {
+			from = "A caller"
+		}
+		if _, err := a.Store.AddReminder(ctx, store.Reminder{
+			CallID: call.ID, From: from, Text: followUp, DueAt: followUpTime(body.FollowUpAt, now),
+			State: "suggested", CreatedAt: now,
+		}); err != nil {
+			a.fail(w, r, err)
+			return
+		}
 	}
 	// From here Exotel's flow asks whether to ring the user (passthru).
 	connecting := d.Action == policy.AttemptPutThrough || d.Then == policy.AttemptPutThrough

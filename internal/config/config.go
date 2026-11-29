@@ -49,6 +49,11 @@ type Config struct {
 	// needs two more steps in the Exotel flow (see BUILD_PLAN.md), so it
 	// is off until PUT_THROUGH=on.
 	PutThrough bool
+	// The AI vendors (ADR-010). Without a key that part is switched off.
+	OpenAIKey       string
+	OpenAITextModel string
+	OpenAISpeech    string
+	DeepgramKey     string
 	// UserMSISDN is the demo user's own mobile in E.164, for put-through.
 	UserMSISDN string
 }
@@ -111,6 +116,10 @@ func FromEnv() (Config, error) {
 		ExotelSubdomain:  get("EXOTEL_SUBDOMAIN", "api.exotel.com"),
 		StreamSecret:     get("STREAM_SECRET", ""),
 		PutThrough:       get("PUT_THROUGH", "") == "on",
+		OpenAIKey:        get("OPENAI_API_KEY", ""),
+		OpenAITextModel:  get("OPENAI_TEXT_MODEL", ""),
+		OpenAISpeech:     get("OPENAI_SPEECH_MODEL", ""),
+		DeepgramKey:      get("DEEPGRAM_API_KEY", ""),
 	}
 	// Numbers may be typed the way they are dialled (02048565367).
 	for _, n := range []struct {

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/neeveshjain/CallSaathi/internal/ai"
 	"github.com/neeveshjain/CallSaathi/internal/api"
 	"github.com/neeveshjain/CallSaathi/internal/config"
 	"github.com/neeveshjain/CallSaathi/internal/httpx"
@@ -59,6 +60,18 @@ func run(log *slog.Logger) error {
 		RecordingsDir: cfg.RecordingsDir, PutThrough: cfg.PutThrough,
 		Reseed: func(ctx context.Context) error { return seed(ctx, log, db, cfg) },
 	}
+	// A nil pointer inside an interface is not nil, so each service is
+	// attached only when its key is present.
+	if openai := ai.NewOpenAI(cfg.OpenAIKey, cfg.OpenAITextModel, cfg.OpenAISpeech); openai != nil {
+		app.Interpreter, app.Speaker, app.Guard = openai, openai, openai
+	}
+	if deepgram := ai.NewDeepgram(cfg.DeepgramKey); deepgram != nil {
+		app.Transcriber = deepgram
+	}
+	log.Info("ai services",
+		"understanding", app.Interpreter != nil, "scam_check", app.Guard != nil,
+		"speech", app.Speaker != nil, "recognition", app.Transcriber != nil)
+
 	// Recordings and transcripts older than the user keeps them are
 	// deleted at start-up and every hour after.
 	go func() {

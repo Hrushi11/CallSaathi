@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neeveshjain/CallSaathi/internal/ai"
 	"github.com/neeveshjain/CallSaathi/internal/httpx"
 	"github.com/neeveshjain/CallSaathi/internal/store"
 )
@@ -36,6 +37,16 @@ type API struct {
 	PutThrough bool
 	// Reseed recreates the demo user after the account is deleted.
 	Reseed func(ctx context.Context) error
+
+	// The AI services. Each may be nil: its routes then answer 503, and
+	// without a Guard the voice model's own scam flag is all there is.
+	Transcriber ai.Transcriber
+	Speaker     ai.Speaker
+	Interpreter ai.Interpreter
+	Guard       ai.Guard
+
+	voice voiceState
+	guard guardState
 }
 
 // Mount adds every route to the mux.
@@ -70,6 +81,16 @@ func (a *API) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/export", app(a.export))
 	mux.HandleFunc("DELETE /v1/recordings", app(a.deleteRecordings))
 	mux.HandleFunc("DELETE /v1/account", app(a.deleteAccount))
+	mux.HandleFunc("POST /v1/voice/transcribe", app(a.transcribe))
+	mux.HandleFunc("POST /v1/voice/interpret", app(a.interpret))
+	mux.HandleFunc("POST /v1/voice/choose", app(a.choose))
+	mux.HandleFunc("POST /v1/voice/confirm", app(a.confirm))
+	mux.HandleFunc("POST /v1/voice/speak", app(a.speak))
+	mux.HandleFunc("GET /v1/digest/audio", app(a.digestAudio))
+	mux.HandleFunc("GET /v1/knowledge", app(a.knowledge))
+	mux.HandleFunc("DELETE /v1/facts/{id}", app(a.deleteFact))
+	mux.HandleFunc("GET /v1/reminders", app(a.reminders))
+	mux.HandleFunc("PATCH /v1/reminders/{id}", app(a.patchReminder))
 
 	agent := a.requireAgent
 	mux.HandleFunc("POST /internal/calls", agent(a.startCall))

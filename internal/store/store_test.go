@@ -48,8 +48,8 @@ func TestMigrationsApplyOnceAndSurviveReopen(t *testing.T) {
 		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migration`).Scan(&applied); err != nil {
 			t.Fatal(err)
 		}
-		if applied != 3 {
-			t.Errorf("want 3 migrations recorded, got %d", applied)
+		if applied != 4 {
+			t.Errorf("want 4 migrations recorded, got %d", applied)
 		}
 		if err := s.Close(); err != nil {
 			t.Fatal(err)

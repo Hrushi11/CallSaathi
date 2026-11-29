@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -414,6 +415,8 @@ type digestJSON struct {
 	Lines       []string `json:"lines"`
 	DurationSec int      `json:"durationSec"`
 	Played      bool     `json:"played"`
+	// Audio is the path of the spoken digest, when speech is configured.
+	Audio string `json:"audio,omitempty"`
 }
 
 type homeJSON struct {
@@ -421,6 +424,7 @@ type homeJSON struct {
 	Offline       bool              `json:"offline"`
 	Digests       []digestJSON      `json:"digests"`
 	Quiet         map[string]string `json:"quiet,omitempty"`
+	Suggested     []reminderJSON    `json:"suggestedReminders,omitempty"`
 	PriorityNames []string          `json:"priorityNames"`
 }
 
@@ -476,12 +480,11 @@ func Digest(calls []store.Call) []string {
 	return lines
 }
 
-func (a *API) home(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+// callsToday lists the calls handled since midnight, newest first.
+func (a *API) callsToday(ctx context.Context) ([]store.Call, error) {
 	calls, err := a.Store.Calls(ctx, 200)
 	if err != nil {
-		a.fail(w, r, err)
-		return
+		return nil, err
 	}
 	now := a.now()
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
@@ -491,6 +494,25 @@ func (a *API) home(w http.ResponseWriter, r *http.Request) {
 			today = append(today, c)
 		}
 	}
+	return today, nil
+}
+
+func (a *API) todaysDigest(ctx context.Context) ([]string, error) {
+	today, err := a.callsToday(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return Digest(today), nil
+}
+
+func (a *API) home(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	today, err := a.callsToday(ctx)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	now := a.now()
 	out := homeJSON{
 		Status:        map[string]string{"kind": "answering"},
 		Digests:       []digestJSON{},
@@ -501,7 +523,16 @@ func (a *API) home(w http.ResponseWriter, r *http.Request) {
 			// The id changes when a new call arrives, so the app shows it as unplayed.
 			ID: "today-" + today[0].ID, At: iso(today[0].StartedAt), Lines: lines, DurationSec: 3 * len(lines),
 		})
+		if a.Speaker != nil {
+			out.Digests[0].Audio = "/v1/digest/audio"
+		}
 	}
+	suggested, err := a.Store.Reminders(ctx, "suggested")
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	out.Suggested = toReminders(suggested)
 	user, err := a.Store.User(ctx)
 	if err != nil {
 		a.fail(w, r, err)
