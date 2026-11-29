@@ -395,6 +395,19 @@ class RecordingAndPutThroughTest(unittest.TestCase):
         run(go())
         self.assertEqual(api.recordings, [])
 
+    def test_a_user_who_keeps_no_audio_is_not_recorded(self):
+        api = FakeAPI(start={**START, "record": False})
+        with tempfile.TemporaryDirectory() as d:
+            s, _, _ = session(api, recordings_dir=d)
+
+            async def go():
+                await s.begin("+919000000001")
+                await s.on_exotel(media(pcm(1, 2)))
+                await s.close()
+            run(go())
+            self.assertEqual(list(Path(d).iterdir()), [])
+        self.assertEqual(api.recordings, [])
+
     def test_a_put_through_says_one_line_and_ends_the_agents_part(self):
         api = FakeAPI(start=START, decision={"action": "attempt_put_through", "outcome": "put_through"})
         s, to_openai, _ = session(api)

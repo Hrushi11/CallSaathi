@@ -59,6 +59,23 @@ func run(log *slog.Logger) error {
 		RecordingsDir: cfg.RecordingsDir, PutThrough: cfg.PutThrough,
 		Reseed: func(ctx context.Context) error { return seed(ctx, log, db, cfg) },
 	}
+	// Recordings and transcripts older than the user keeps them are
+	// deleted at start-up and every hour after.
+	go func() {
+		tick := time.NewTicker(time.Hour)
+		defer tick.Stop()
+		for {
+			if err := app.Purge(ctx); err != nil {
+				log.Error("retention purge failed")
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+		}
+	}()
+
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           httpx.NewRouter(httpx.Deps{Log: log, Mount: []func(*http.ServeMux){app.Mount}}),

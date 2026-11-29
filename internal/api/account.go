@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -230,6 +231,14 @@ func (a *API) setRecording(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusUnprocessableEntity, "no_file")
 		return
 	}
+	// The user chose to keep no audio: a file that arrives anyway is removed.
+	if user, err := a.Store.User(r.Context()); err == nil {
+		if audioDays, _ := retention(user); audioDays == 0 {
+			_ = os.Remove(path)
+			httpx.Error(w, http.StatusConflict, "audio_not_kept")
+			return
+		}
+	}
 	if err := a.Store.SetRecording(r.Context(), callID, callID+".wav"); err != nil {
 		a.fail(w, r, err)
 		return
@@ -274,6 +283,57 @@ func (a *API) deleteRecordings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---------- retention ----------
+
+// How long things are kept when the user has not chosen (PRODUCT_SPEC).
+const (
+	defaultAudioDays      = 30
+	defaultTranscriptDays = 90
+)
+
+// retention reads the user's two retention choices, in days. 0 means the
+// thing is never written to storage at all.
+func retention(user store.User) (audioDays, transcriptDays int) {
+	audioDays, transcriptDays = defaultAudioDays, defaultTranscriptDays
+	var stored struct {
+		Audio      *int `json:"audioRetention"`
+		Transcript *int `json:"transcriptRetention"`
+	}
+	_ = json.Unmarshal([]byte(user.Settings), &stored)
+	if stored.Audio != nil && *stored.Audio >= 0 {
+		audioDays = *stored.Audio
+	}
+	if stored.Transcript != nil && *stored.Transcript >= 0 {
+		transcriptDays = *stored.Transcript
+	}
+	return audioDays, transcriptDays
+}
+
+// Purge deletes recordings and transcripts older than the user chose to
+// keep them. It is safe to run at any time and as often as wanted.
+func (a *API) Purge(ctx context.Context) error {
+	user, err := a.Store.User(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	audioDays, transcriptDays := retention(user)
+	now := a.now()
+	old, err := a.Store.RecordingsBefore(ctx, now.Add(-time.Duration(audioDays)*24*time.Hour))
+	if err != nil {
+		return err
+	}
+	for _, callID := range old {
+		a.removeRecording(callID)
+		if err := a.Store.SetRecording(ctx, callID, ""); err != nil {
+			return err
+		}
+	}
+	return a.Store.DeleteTranscriptsBefore(ctx, now.Add(-time.Duration(transcriptDays)*24*time.Hour))
 }
 
 // ---------- put-through ----------

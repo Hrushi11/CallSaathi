@@ -361,6 +361,9 @@ class CallSession:
             self.user_name = (ctx.get("user") or {}).get("name", "")
             caller, decision = ctx.get("caller"), ctx.get("decision")
             bounced = ctx.get("bounced") is True
+            if ctx.get("record") is False:
+                # The user keeps no audio: record nothing at all.
+                self.recordings_dir = None
         else:
             self.log("[saathi] Go server not reachable: answering without rules or saving")
 

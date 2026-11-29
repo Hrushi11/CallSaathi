@@ -349,3 +349,34 @@ func (s *Store) ConnectedSince(ctx context.Context, number, exceptCall string, s
 		s.Hash(number), exceptCall, stamp(since)).Scan(&n)
 	return n > 0, err
 }
+
+// RecordingsBefore lists the calls begun before a time that still have a
+// recording.
+func (s *Store) RecordingsBefore(ctx context.Context, before time.Time) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id FROM call WHERE recording IS NOT NULL AND started_at < ?`, stamp(before))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var callID string
+		if err := rows.Scan(&callID); err != nil {
+			return nil, err
+		}
+		out = append(out, callID)
+	}
+	return out, rows.Err()
+}
+
+// DeleteTranscriptsBefore removes what was said, and any message left, in
+// calls begun before a time. The call log entry and its summary stay.
+func (s *Store) DeleteTranscriptsBefore(ctx context.Context, before time.Time) error {
+	old := `(SELECT id FROM call WHERE started_at < ?)`
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM call_turn WHERE call_id IN `+old, stamp(before)); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM message WHERE call_id IN `+old, stamp(before))
+	return err
+}

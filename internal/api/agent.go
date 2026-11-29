@@ -151,9 +151,12 @@ func (a *API) startCall(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	audioDays, _ := retention(user)
 	httpx.JSON(w, http.StatusOK, map[string]any{
-		"call_id":  callID,
-		"bounced":  bounced,
+		"call_id": callID,
+		"bounced": bounced,
+		// False when the user keeps no audio: the agent then records nothing.
+		"record":   audioDays > 0,
 		"user":     map[string]string{"name": user.Name, "language": user.Language},
 		"caller":   callerJSON,
 		"decision": toDecisionJSON(d),
@@ -172,6 +175,13 @@ func (a *API) addTurn(w http.ResponseWriter, r *http.Request) {
 	if (body.Speaker != "agent" && body.Speaker != "caller") || text == "" {
 		httpx.Error(w, http.StatusBadRequest, "bad_request")
 		return
+	}
+	// The user chose to keep no transcripts: nothing said is written down.
+	if user, err := a.Store.User(r.Context()); err == nil {
+		if _, transcriptDays := retention(user); transcriptDays == 0 {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 	}
 	if err := a.Store.AppendTurn(r.Context(), r.PathValue("id"), body.Speaker, text, a.now()); err != nil {
 		a.fail(w, r, err)

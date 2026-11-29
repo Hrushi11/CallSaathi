@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -367,5 +368,80 @@ func TestDeletingTheAccountRemovesEverythingAndStartsAfresh(t *testing.T) {
 	}
 	if _, on := h.get("/v1/home")["quiet"]; on {
 		t.Errorf("quiet time survived")
+	}
+}
+
+func TestOldRecordingsAndTranscriptsAreDeletedWhenTheirTimeIsUp(t *testing.T) {
+	h := newHarness(t)
+	finish := map[string]any{"category": "work", "gist": "About the review", "message": "Call me back"}
+	id := h.handle("+919000000009", []string{"Hello?", "It is about the review."}, finish)
+	path := filepath.Join(h.api.RecordingsDir, id+".wav")
+	if err := os.WriteFile(path, []byte("RIFF"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.do("agent", http.MethodPost, "/internal/calls/"+id+"/recording", nil)
+	purgeAt := func(days int) {
+		t.Helper()
+		h.api.Now = func() time.Time { return now.Add(time.Duration(days) * 24 * time.Hour) }
+		if err := h.api.Purge(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Defaults: audio for 30 days, transcripts for 90.
+	purgeAt(29)
+	if _, has := h.get("/v1/calls/" + id)["audio"]; !has {
+		t.Fatalf("recording gone before 30 days")
+	}
+	purgeAt(31)
+	call := h.get("/v1/calls/" + id)
+	if _, has := call["audio"]; has {
+		t.Errorf("recording kept past 30 days")
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Errorf("recording file kept past 30 days")
+	}
+	if call["transcript"] == nil || call["message"] == nil {
+		t.Errorf("transcript gone before 90 days")
+	}
+	purgeAt(91)
+	call = h.get("/v1/calls/" + id)
+	if call["transcript"] != nil || call["message"] != nil {
+		t.Errorf("transcript kept past 90 days")
+	}
+	if call["gist"] != "About the review" {
+		t.Errorf("the call log entry must stay: %v", call)
+	}
+}
+
+func TestKeepingNothingMeansNothingIsWritten(t *testing.T) {
+	h := newHarness(t)
+	h.must(http.StatusOK, http.MethodPatch, "/v1/settings", map[string]any{"audioRetention": 0, "transcriptRetention": 0})
+
+	_, start := h.do("agent", http.MethodPost, "/internal/calls", map[string]any{"from": "+919000000010"})
+	if start["record"] != false {
+		t.Errorf("the agent was told to record: %v", start["record"])
+	}
+	id := h.handle("+919000000010", []string{"Hello?", "My card number is a secret."}, map[string]any{"category": "work", "gist": "About the review"})
+	path := filepath.Join(h.api.RecordingsDir, id+".wav")
+	if err := os.WriteFile(path, []byte("RIFF"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if rec, _ := h.do("agent", http.MethodPost, "/internal/calls/"+id+"/recording", nil); rec.Code != http.StatusConflict {
+		t.Errorf("a recording was accepted: %d", rec.Code)
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Errorf("the unwanted recording was left on disk")
+	}
+	if call := h.get("/v1/calls/" + id); call["transcript"] != nil {
+		t.Errorf("a transcript was stored: %v", call["transcript"])
+	}
+}
+
+func TestByDefaultTheAgentRecords(t *testing.T) {
+	h := newHarness(t)
+	_, start := h.do("agent", http.MethodPost, "/internal/calls", map[string]any{"from": "+919000000011"})
+	if start["record"] != true {
+		t.Errorf("record = %v, want true", start["record"])
 	}
 }
