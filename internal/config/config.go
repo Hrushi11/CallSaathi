@@ -26,6 +26,8 @@ type Config struct {
 	SeedPath string
 	// AppAPIToken is the static bearer token the app sends.
 	AppAPIToken string
+	// AgentAPIToken is the shared secret the voice agent sends.
+	AgentAPIToken string
 	// HashPepper is mixed into phone-number hashes.
 	HashPepper string
 	// PublicURL is the public HTTPS base URL Exotel reaches, from a
@@ -96,6 +98,7 @@ func FromEnv() (Config, error) {
 		RecordingsDir:    get("RECORDINGS_DIR", "data/recordings"),
 		SeedPath:         get("SEED_PATH", "seed/demo.json"),
 		AppAPIToken:      get("APP_API_TOKEN", ""),
+		AgentAPIToken:    get("AGENT_API_TOKEN", ""),
 		HashPepper:       get("HASH_PEPPER", ""),
 		PublicURL:        get("PUBLIC_URL", ""),
 		ExotelAccountSID: get("EXOTEL_ACCOUNT_SID", ""),
@@ -122,6 +125,9 @@ func FromEnv() (Config, error) {
 	var missing []string
 	if c.AppAPIToken == "" {
 		missing = append(missing, "APP_API_TOKEN")
+	}
+	if c.AgentAPIToken == "" {
+		missing = append(missing, "AGENT_API_TOKEN")
 	}
 	if c.HashPepper == "" {
 		missing = append(missing, "HASH_PEPPER")

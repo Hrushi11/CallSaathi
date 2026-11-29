@@ -42,6 +42,7 @@ func TestFromEnvNamesWhatIsMissing(t *testing.T) {
 		t.Fatal("want an error naming the missing settings")
 	}
 	t.Setenv("APP_API_TOKEN", "t")
+	t.Setenv("AGENT_API_TOKEN", "a")
 	t.Setenv("HASH_PEPPER", "p")
 	c, err := FromEnv()
 	if err != nil {
@@ -54,6 +55,7 @@ func TestFromEnvNamesWhatIsMissing(t *testing.T) {
 
 func TestNumbersAreNormalised(t *testing.T) {
 	t.Setenv("APP_API_TOKEN", "t")
+	t.Setenv("AGENT_API_TOKEN", "a")
 	t.Setenv("HASH_PEPPER", "p")
 	t.Setenv("EXOTEL_NUMBER", "02048565367")
 	t.Setenv("USER_MSISDN", "98765 43210")

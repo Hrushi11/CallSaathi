@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/neeveshjain/CallSaathi/internal/api"
 	"github.com/neeveshjain/CallSaathi/internal/config"
 	"github.com/neeveshjain/CallSaathi/internal/httpx"
 	"github.com/neeveshjain/CallSaathi/internal/logging"
@@ -53,9 +54,10 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	app := &api.API{Store: db, Log: log, AppToken: cfg.AppAPIToken, AgentToken: cfg.AgentAPIToken}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpx.NewRouter(httpx.Deps{Log: log}),
+		Handler:           httpx.NewRouter(httpx.Deps{Log: log, Mount: []func(*http.ServeMux){app.Mount}}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

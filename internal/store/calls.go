@@ -31,6 +31,9 @@ type Call struct {
 	// Recording is a path under the recordings folder, empty if none kept.
 	Recording string
 	Gist      string
+	// ScamClaimed and ScamAskedFor are set when the call was flagged.
+	ScamClaimed  string
+	ScamAskedFor string
 }
 
 // Turn is one thing said in a call.
@@ -92,6 +95,15 @@ func (s *Store) AddTurn(ctx context.Context, callID string, t Turn) error {
 	return err
 }
 
+// AppendTurn adds an utterance at the end of a call's transcript.
+func (s *Store) AppendTurn(ctx context.Context, callID, speaker, text string, at time.Time) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO call_turn (call_id, idx, speaker, text, started_at)
+		 SELECT ?, COALESCE(MAX(idx) + 1, 0), ?, ?, ? FROM call_turn WHERE call_id = ?`,
+		callID, speaker, text, stamp(at), callID)
+	return err
+}
+
 // AddVerdict records the guard's verdict for one caller turn (SCM-1).
 func (s *Store) AddVerdict(ctx context.Context, callID string, v Verdict) error {
 	signals, err := json.Marshal(v.Signals)
@@ -117,6 +129,8 @@ type CallEnd struct {
 	Degraded     bool
 	Recording    string
 	Gist         string
+	ScamClaimed  string
+	ScamAskedFor string
 }
 
 // FinishCall records how a call ended. Every call gets exactly one
@@ -124,10 +138,12 @@ type CallEnd struct {
 func (s *Store) FinishCall(ctx context.Context, callID string, end CallEnd) error {
 	return affected(s.db.ExecContext(ctx,
 		`UPDATE call SET duration = ?, language = ?, category = ?, outcome = ?, deciding_rule = ?,
-		        scam_tier = ?, degraded = ?, recording = ?, gist = ? WHERE id = ?`,
+		        scam_tier = ?, degraded = ?, recording = ?, gist = ?,
+		        scam_claimed = ?, scam_asked_for = ? WHERE id = ?`,
 		int(end.Duration.Seconds()), nullable(end.Language), nullable(string(end.Category)),
 		string(end.Outcome), end.DecidingRule, nullable(string(end.ScamTier)), end.Degraded,
-		nullable(end.Recording), nullable(end.Gist), callID))
+		nullable(end.Recording), nullable(end.Gist),
+		nullable(end.ScamClaimed), nullable(end.ScamAskedFor), callID))
 }
 
 // SaveMessage stores what the caller left.
@@ -143,7 +159,8 @@ func (s *Store) SaveMessage(ctx context.Context, callID string, m Message) error
 const callColumns = `c.id, COALESCE(c.caller_msisdn, ''), COALESCE(c.contact_id, ''), COALESCE(p.name, ''),
 	c.started_at, c.duration, c.mode, COALESCE(c.language, ''), COALESCE(c.category, ''),
 	COALESCE(c.outcome, ''), COALESCE(c.deciding_rule, ''), COALESCE(c.scam_tier, ''),
-	c.degraded, COALESCE(c.recording, ''), COALESCE(c.gist, '')`
+	c.degraded, COALESCE(c.recording, ''), COALESCE(c.gist, ''),
+	COALESCE(c.scam_claimed, ''), COALESCE(c.scam_asked_for, '')`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -152,7 +169,8 @@ func scanCall(row scanner) (Call, error) {
 	var started, mode, category, outcome, tier string
 	var seconds int
 	err := row.Scan(&c.ID, &c.CallerNumber, &c.ContactID, &c.ContactName, &started, &seconds, &mode,
-		&c.Language, &category, &outcome, &c.DecidingRule, &tier, &c.Degraded, &c.Recording, &c.Gist)
+		&c.Language, &category, &outcome, &c.DecidingRule, &tier, &c.Degraded, &c.Recording, &c.Gist,
+		&c.ScamClaimed, &c.ScamAskedFor)
 	c.StartedAt = parse(started)
 	c.Duration = time.Duration(seconds) * time.Second
 	c.Mode, c.Category, c.Outcome, c.ScamTier = policy.Mode(mode), policy.Category(category), policy.Outcome(outcome), policy.ScamTier(tier)

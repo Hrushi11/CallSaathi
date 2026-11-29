@@ -174,6 +174,19 @@ func (s *Store) Blocks(ctx context.Context, now time.Time) ([]Block, error) {
 	return out, rows.Err()
 }
 
+// BlockFor returns the block in force for a number, if there is one.
+func (s *Store) BlockFor(ctx context.Context, msisdn string, now time.Time) (Block, error) {
+	var b Block
+	var created string
+	var expires sql.NullString
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, msisdn, reason, created_at, expires_at FROM block
+		  WHERE msisdn_hash = ? AND (expires_at IS NULL OR expires_at > ?)`,
+		s.Hash(msisdn), stamp(now)).Scan(&b.ID, &b.Number, &b.Reason, &created, &expires)
+	b.CreatedAt, b.ExpiresAt = parse(created), parsePtr(expires)
+	return b, found(err)
+}
+
 // Unblock removes a block.
 func (s *Store) Unblock(ctx context.Context, blockID string) error {
 	return affected(s.db.ExecContext(ctx, `DELETE FROM block WHERE id = ?`, blockID))
