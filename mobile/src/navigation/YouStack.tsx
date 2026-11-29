@@ -1,0 +1,94 @@
+import {
+  NativeStackScreenProps,
+  createNativeStackNavigator,
+} from '@react-navigation/native-stack';
+import React from 'react';
+import {View} from 'react-native';
+import {ScreenHeader} from '../components/ScreenHeader';
+import {Text} from '../components/Text';
+import {useFocusToken} from '../lib/useFocusToken';
+import {BlockedScreen} from '../screens/you/BlockedScreen';
+import {KnowsScreen} from '../screens/you/KnowsScreen';
+import {PeopleScreen} from '../screens/you/PeopleScreen';
+import {YouDestination, YouScreen} from '../screens/you/YouScreen';
+import {strings} from '../strings';
+import {useTheme} from '../theme/ThemeProvider';
+
+export type YouStackParams = {
+  YouHub: undefined;
+  People: undefined;
+  Blocked: undefined;
+  Knows: undefined;
+  /** A destination whose screen lands in a later part of BUILD_PLAN.md. */
+  Later: {destination: YouDestination};
+};
+
+const Stack = createNativeStackNavigator<YouStackParams>();
+type P<T extends keyof YouStackParams> = NativeStackScreenProps<
+  YouStackParams,
+  T
+>;
+
+function HubRoute({navigation}: P<'YouHub'>) {
+  const token = useFocusToken();
+  return (
+    <YouScreen
+      refreshToken={token}
+      onOpen={destination => {
+        if (destination === 'people') {
+          navigation.navigate('People');
+        } else if (destination === 'knows') {
+          navigation.navigate('Knows');
+        } else {
+          navigation.navigate('Later', {destination});
+        }
+      }}
+    />
+  );
+}
+
+function PeopleRoute({navigation}: P<'People'>) {
+  const token = useFocusToken();
+  return (
+    <PeopleScreen
+      refreshToken={token}
+      onBack={() => navigation.goBack()}
+      onOpenBlocked={() => navigation.navigate('Blocked')}
+    />
+  );
+}
+
+function BlockedRoute({navigation}: P<'Blocked'>) {
+  return <BlockedScreen onBack={() => navigation.goBack()} />;
+}
+
+function KnowsRoute({navigation}: P<'Knows'>) {
+  return <KnowsScreen onBack={() => navigation.goBack()} />;
+}
+
+function LaterRoute({navigation, route}: P<'Later'>) {
+  const {colors, metrics} = useTheme();
+  const name = strings.you[route.params.destination];
+  return (
+    <View style={{flex: 1, backgroundColor: colors.paper}}>
+      <ScreenHeader title={name} onBack={() => navigation.goBack()} />
+      <View style={{paddingHorizontal: metrics.screenPadding, paddingTop: 8}}>
+        <Text variant="bodyLarge" color="inkMuted">
+          {strings.notBuilt(name)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+export function YouStack() {
+  return (
+    <Stack.Navigator screenOptions={{headerShown: false}}>
+      <Stack.Screen name="YouHub" component={HubRoute} />
+      <Stack.Screen name="People" component={PeopleRoute} />
+      <Stack.Screen name="Blocked" component={BlockedRoute} />
+      <Stack.Screen name="Knows" component={KnowsRoute} />
+      <Stack.Screen name="Later" component={LaterRoute} />
+    </Stack.Navigator>
+  );
+}

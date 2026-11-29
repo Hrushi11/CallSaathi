@@ -173,4 +173,26 @@ describe('HomeScreen', () => {
     const player = screen.getByLabelText('Play, 0:27');
     expect(JSON.stringify(player.props.style)).toContain('"borderWidth":1');
   });
+
+  it('offers a reminder heard in a call, saved only on an explicit yes (P-31)', async () => {
+    const client = createMockClient('healthy', 0);
+    const answer = jest.spyOn(client, 'answerReminder');
+    await show('healthy', {client});
+    expect(await screen.findByText('From Rahul’s call')).toBeTruthy();
+    expect(screen.getByText('Call him back after 5 pm')).toBeTruthy();
+    expect(screen.getByText('Today, 5:00 pm')).toBeTruthy();
+    expect(answer).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Save'));
+    expect(answer).toHaveBeenCalledWith('sr1', true);
+    expect(screen.queryByText('Call him back after 5 pm')).toBeNull();
+  });
+
+  it('dismissing a suggested reminder saves nothing', async () => {
+    const client = createMockClient('healthy', 0);
+    const answer = jest.spyOn(client, 'answerReminder');
+    await show('healthy', {client});
+    await screen.findByText('From Rahul’s call');
+    await fireEvent.press(screen.getByText('No'));
+    expect(answer).toHaveBeenCalledWith('sr1', false);
+  });
 });

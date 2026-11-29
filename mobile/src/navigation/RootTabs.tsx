@@ -3,9 +3,11 @@ import React from 'react';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Icon, IconName} from '../components/Icon';
 import {HomeScreen} from '../screens/home/HomeScreen';
-import {NotBuilt} from '../screens/NotBuilt';
+import {RulesScreen} from '../screens/rules/RulesScreen';
+import {useFocusToken} from '../lib/useFocusToken';
 import {strings} from '../strings';
 import {CallsStack} from './CallsStack';
+import {YouStack} from './YouStack';
 import {useTheme} from '../theme/ThemeProvider';
 
 export type RootTabParams = {
@@ -24,8 +26,9 @@ const icons: Record<keyof RootTabParams, IconName> = {
   You: 'person',
 };
 
-const RulesTab = () => <NotBuilt name={strings.tabs.rules} />;
-const YouTab = () => <NotBuilt name={strings.tabs.you} />;
+function RulesTab() {
+  return <RulesScreen refreshToken={useFocusToken()} />;
+}
 const HomeTab = () => <HomeScreen />;
 
 function tabIcon(name: IconName) {
@@ -82,7 +85,7 @@ export function RootTabs({onHomeLongPress}: {onHomeLongPress?: () => void}) {
       />
       <Tab.Screen
         name="You"
-        component={YouTab}
+        component={YouStack}
         options={{tabBarLabel: strings.tabs.you}}
       />
     </Tab.Navigator>

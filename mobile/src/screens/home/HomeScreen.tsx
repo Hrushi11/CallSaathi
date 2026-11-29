@@ -16,6 +16,8 @@ import {MicButton} from '../../components/MicButton';
 import {RepairCard} from '../../components/RepairCard';
 import {Skeleton} from '../../components/Skeleton';
 import {StateLine, StateLineKind} from '../../components/StateLine';
+import {ReminderSuggestionCard} from '../../components/SuggestionCards';
+import {useUndoBar} from '../../components/UndoBar';
 import {Strip} from '../../components/Strip';
 import {Text} from '../../components/Text';
 import {formatDayMonth, formatTime} from '../../lib/format';
@@ -71,7 +73,8 @@ export function HomeScreen({
   const {colors, metrics} = useTheme();
   const insets = useSafeAreaInsets();
   const {height} = useWindowDimensions();
-  const {state, reload, play} = useHome();
+  const {state, reload, play, answerReminder} = useHome();
+  const notify = useUndoBar();
   const [earlierOpen, setEarlierOpen] = useState(false);
 
   const pad = {paddingHorizontal: metrics.screenPadding};
@@ -176,6 +179,21 @@ export function HomeScreen({
             : null}
         </View>
       ) : null}
+      {(data.suggestedReminders ?? []).map(r => (
+        <View key={r.id} style={{marginTop: metrics.cardGap}}>
+          <ReminderSuggestionCard
+            reminder={r}
+            onSave={x => {
+              answerReminder(x.id, true);
+              notify({text: strings.suggestion.saved});
+            }}
+            onChange={() =>
+              notify({text: strings.notBuilt(strings.suggestion.change)})
+            }
+            onDismiss={x => answerReminder(x.id, false)}
+          />
+        </View>
+      ))}
     </View>
   ) : (
     <View testID="home-empty" style={styles.empty}>

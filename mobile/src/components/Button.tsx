@@ -10,6 +10,10 @@ type Props = {
   kind?: 'primary' | 'outline' | 'text';
   /** Text buttons only: accent (default) or muted. */
   tone?: 'accent' | 'inkMuted';
+  /** small: 48dp, for two buttons side by side. Give each `flex: 1`. */
+  size?: 'large' | 'small';
+  /** danger: a destructive primary action. */
+  danger?: boolean;
   disabled?: boolean;
   testID?: string;
 };
@@ -20,6 +24,8 @@ export function Button({
   onPress,
   kind = 'primary',
   tone = 'accent',
+  size = 'large',
+  danger,
   disabled,
   testID,
 }: Props) {
@@ -29,7 +35,9 @@ export function Button({
     kind === 'primary'
       ? disabled
         ? colors.surfaceSunken
-        : colors.accent
+        : danger
+          ? colors.danger
+          : colors.accent
       : 'transparent';
   const fg =
     kind === 'primary'
@@ -51,7 +59,10 @@ export function Button({
       style={({pressed}) => [
         styles.base,
         {
-          minHeight: isText ? metrics.touchTarget : metrics.buttonHeight,
+          minHeight:
+            isText || size === 'small'
+              ? metrics.touchTarget
+              : metrics.buttonHeight,
           borderRadius: metrics.radiusControl,
           backgroundColor: bg,
           opacity: pressed ? 0.85 : 1,
@@ -62,7 +73,7 @@ export function Button({
           : null,
       ]}>
       <Text
-        variant={isText ? 'body' : 'bodyLarge'}
+        variant={isText || size === 'small' ? 'body' : 'bodyLarge'}
         weight={isText ? '500' : '600'}
         color={fg}
         align="center">

@@ -28,6 +28,8 @@ export type HomeData = {
   digests: Digest[];
   /** Set when the digests may be stale, e.g. during an outage. */
   lastUpdatedAt?: string;
+  /** Reminders suggested from calls, awaiting a yes or no (TSK-2). */
+  suggestedReminders?: SuggestedReminder[];
 };
 
 /** Every handled call ends in exactly one of these (SCR-5). */
@@ -104,6 +106,87 @@ export type CallDetail = CallSummary & {
   };
 };
 
+export type RuleSection = 'hours' | 'who' | 'decline' | 'say' | 'book';
+
+/** Where a rule or fact came from. Nothing appears from nowhere (CTX-2). */
+export type Source = 'said' | 'calendar' | 'noticed' | 'call' | 'correction';
+
+export type Rule = {
+  id: string;
+  section: RuleSection;
+  /** The rule in the user's own words. Custom messages quote the message. */
+  sentence: string;
+  source: Source;
+  sourceAt: string;
+  /** Extra qualifier shown after the source, e.g. "weekdays". */
+  detail?: string;
+  state: 'active' | 'paused' | 'expired' | 'needs_permission';
+  expiresAt?: string;
+  /** An interest "closes"; everything else "expires". */
+  expiryKind?: 'expires' | 'closes';
+  /** Who a more specific rule applies to, when this one is overridden. */
+  overriddenFor?: string;
+  needsPermission?: 'contacts' | 'calendar';
+};
+
+export type GroupKey =
+  'family' | 'friends' | 'work' | 'clients' | 'services' | 'everyone_else';
+
+export type Person = {
+  id: string;
+  name: string;
+  relationship?: string;
+  numberCount: number;
+  group?: GroupKey;
+  /** Asked not to be called by the agent (RTY-10). */
+  optedOut?: boolean;
+};
+
+/** How much of the phone book the user chose to share (US-ONB-5). */
+export type ContactScope = 'priority' | 'groups' | 'all' | 'none';
+
+export type PeopleData = {
+  scope: ContactScope;
+  priority: Person[];
+  groups: {key: GroupKey; count: number}[];
+  blockedCount: number;
+};
+
+export type BlockedNumber = {
+  id: string;
+  number: string;
+  reason: 'scam' | 'user';
+  blockedAt: string;
+  /** Scam blocks lapse after 30 days (SCM-7). */
+  until?: string;
+};
+
+export type FactSection = 'hours' | 'routines' | 'interests' | 'expected';
+
+export type Fact = {
+  id: string;
+  section: FactSection;
+  text: string;
+  source: Source;
+  sourceAt?: string;
+  /** An expected call not yet matched: when the wait began, in words. */
+  waitingSince?: string;
+  conflictsWithCalendar?: boolean;
+};
+
+/** An inferred fact that stays a question until the user agrees (CTX-3). */
+export type Suggestion = {id: string; observation: string; question: string};
+
+export type KnowledgeData = {facts: Fact[]; suggestions: Suggestion[]};
+
+/** A commitment heard in a call, offered as a reminder (TSK-1). */
+export type SuggestedReminder = {
+  id: string;
+  from: string;
+  text: string;
+  at: string;
+};
+
 /** A rule created by a tap. `sentence` is the rule in plain words. */
 export type RuleReceipt = {ruleId: string; sentence: string};
 
@@ -122,4 +205,28 @@ export interface ApiClient {
   undoRule(ruleId: string): Promise<void>;
   deleteCall(callId: string): Promise<void>;
   restoreCall(callId: string): Promise<void>;
+
+  getRules(): Promise<Rule[]>;
+  /** Switching a rule off pauses it; it is never deleted by the switch. */
+  setRuleActive(ruleId: string, active: boolean): Promise<void>;
+  deleteRule(ruleId: string): Promise<void>;
+  restoreRule(ruleId: string): Promise<void>;
+
+  getPeople(): Promise<PeopleData>;
+  removePriority(personId: string): Promise<void>;
+  restorePriority(personId: string): Promise<void>;
+  setPersonGroup(personId: string, group: GroupKey): Promise<void>;
+  blockPerson(personId: string): Promise<void>;
+
+  getBlocked(): Promise<BlockedNumber[]>;
+  unblockNumber(blockId: string): Promise<void>;
+  reblockNumber(blockId: string): Promise<void>;
+
+  getKnowledge(): Promise<KnowledgeData>;
+  deleteFact(factId: string): Promise<void>;
+  restoreFact(factId: string): Promise<void>;
+  /** Yes turns the observation into a rule; no dismisses it. */
+  answerSuggestion(id: string, accept: boolean): Promise<RuleReceipt | null>;
+  /** Nothing is saved by silence: only an explicit yes saves (TSK-2). */
+  answerReminder(id: string, save: boolean): Promise<void>;
 }

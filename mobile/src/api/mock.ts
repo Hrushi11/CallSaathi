@@ -1,12 +1,22 @@
 import {maskNumber} from '../lib/format';
 import {demoCalls, manyCalls} from './mockCalls';
 import {
+  demoBlocked,
+  demoFacts,
+  demoPeople,
+  demoReminders,
+  demoRules,
+  demoSuggestions,
+} from './mockRules';
+import {
   ApiClient,
   CallDetail,
   Digest,
   HomeData,
   Outcome,
+  Rule,
   RuleReceipt,
+  RuleSection,
 } from './types';
 
 /**
@@ -149,11 +159,34 @@ export function createMockClient(
 ): ApiClient {
   const played = new Set<string>();
   const deleted = new Set<string>();
+  const empty = scenario === 'firstRun';
+  const failing = scenario === 'loadError';
+  // Mutable copies, so a change made on one screen shows on the others.
+  let rules = empty ? [] : demoRules();
+  const removedRules = new Map<string, Rule>();
+  const people = demoPeople();
+  if (empty) {
+    people.priority = [];
+    people.groups = [];
+    people.blockedCount = 0;
+    people.scope = 'none';
+  }
+  const removedPeople = new Map<string, (typeof people.priority)[number]>();
+  let blocked = empty ? [] : demoBlocked();
+  const removedBlocks = new Map<string, (typeof blocked)[number]>();
+  let facts = empty ? [] : demoFacts();
+  const removedFacts = new Map<string, (typeof facts)[number]>();
+  let suggestions = empty ? [] : demoSuggestions();
+  let reminders = demoReminders();
   let nextRule = 1;
-  const wait = () =>
-    delayMs > 0
-      ? new Promise<void>(resolve => setTimeout(resolve, delayMs))
-      : Promise.resolve();
+  const wait = async () => {
+    if (delayMs > 0) {
+      await new Promise<void>(resolve => setTimeout(resolve, delayMs));
+    }
+    if (failing) {
+      throw new Error('mock: load failed');
+    }
+  };
   const find = (id: string): CallDetail => {
     const call = callsFor(scenario).find(c => c.id === id);
     if (!call || deleted.has(id)) {
@@ -161,16 +194,31 @@ export function createMockClient(
     }
     return call;
   };
-  const receipt = (sentence: string): RuleReceipt => ({
-    ruleId: `r${nextRule++}`,
-    sentence,
-  });
+  const addRule = (section: RuleSection, sentence: string): RuleReceipt => {
+    const ruleId = `r${nextRule++}`;
+    rules = [
+      {
+        id: ruleId,
+        section,
+        sentence,
+        source: 'correction',
+        sourceAt: new Date().toISOString(),
+        state: 'active',
+      },
+      ...rules,
+    ];
+    return {ruleId, sentence};
+  };
+  const sectionFor = (outcome: Outcome): RuleSection =>
+    outcome === 'declined' || outcome === 'scam' ? 'decline' : 'who';
   return {
     async getHome() {
       await wait();
       const home = homeFor(scenario);
       return {
         ...home,
+        suggestedReminders:
+          scenario === 'healthy' && home.digests.length > 0 ? reminders : [],
         digests: home.digests.map(d =>
           played.has(d.id) ? {...d, played: true} : d,
         ),
@@ -190,21 +238,132 @@ export function createMockClient(
       return find(id);
     },
     async submitCorrection(callId, outcome) {
-      return receipt(sentenceFor(outcome, find(callId)));
+      return addRule(sectionFor(outcome), sentenceFor(outcome, find(callId)));
     },
     async markGenuine(callId) {
-      return receipt(`I’ll allow ${nameFor(find(callId))} from now on`);
+      return addRule('who', `I’ll allow ${nameFor(find(callId))} from now on`);
     },
     async blockCaller(callId) {
-      return receipt(`I’ll decline calls from ${nameFor(find(callId))}`);
+      return addRule(
+        'decline',
+        `I’ll decline calls from ${nameFor(find(callId))}`,
+      );
     },
     async unblockCaller() {},
-    async undoRule() {},
+    async undoRule(ruleId) {
+      rules = rules.filter(r => r.id !== ruleId);
+    },
     async deleteCall(callId) {
       deleted.add(callId);
     },
     async restoreCall(callId) {
       deleted.delete(callId);
+    },
+
+    async getRules() {
+      await wait();
+      return rules;
+    },
+    async setRuleActive(ruleId, active) {
+      rules = rules.map(r =>
+        r.id === ruleId ? {...r, state: active ? 'active' : 'paused'} : r,
+      );
+    },
+    async deleteRule(ruleId) {
+      const rule = rules.find(r => r.id === ruleId);
+      if (rule) {
+        removedRules.set(ruleId, rule);
+        rules = rules.filter(r => r.id !== ruleId);
+      }
+    },
+    async restoreRule(ruleId) {
+      const rule = removedRules.get(ruleId);
+      if (rule) {
+        removedRules.delete(ruleId);
+        rules = [rule, ...rules];
+      }
+    },
+
+    async getPeople() {
+      await wait();
+      return {...people, priority: [...people.priority]};
+    },
+    async removePriority(personId) {
+      const person = people.priority.find(p => p.id === personId);
+      if (person) {
+        removedPeople.set(personId, person);
+        people.priority = people.priority.filter(p => p.id !== personId);
+      }
+    },
+    async restorePriority(personId) {
+      const person = removedPeople.get(personId);
+      if (person) {
+        removedPeople.delete(personId);
+        people.priority = [...people.priority, person];
+      }
+    },
+    async setPersonGroup(personId, group) {
+      people.priority = people.priority.map(p =>
+        p.id === personId ? {...p, group} : p,
+      );
+    },
+    async blockPerson(personId) {
+      people.priority = people.priority.filter(p => p.id !== personId);
+      people.blockedCount += 1;
+    },
+
+    async getBlocked() {
+      await wait();
+      return blocked;
+    },
+    async unblockNumber(blockId) {
+      const block = blocked.find(b => b.id === blockId);
+      if (block) {
+        removedBlocks.set(blockId, block);
+        blocked = blocked.filter(b => b.id !== blockId);
+        people.blockedCount = blocked.length;
+      }
+    },
+    async reblockNumber(blockId) {
+      const block = removedBlocks.get(blockId);
+      if (block) {
+        removedBlocks.delete(blockId);
+        blocked = [block, ...blocked];
+        people.blockedCount = blocked.length;
+      }
+    },
+
+    async getKnowledge() {
+      await wait();
+      return {facts, suggestions};
+    },
+    async deleteFact(factId) {
+      const fact = facts.find(f => f.id === factId);
+      if (fact) {
+        removedFacts.set(factId, fact);
+        facts = facts.filter(f => f.id !== factId);
+      }
+    },
+    async restoreFact(factId) {
+      const fact = removedFacts.get(factId);
+      if (fact) {
+        removedFacts.delete(factId);
+        facts = [...facts, fact];
+      }
+    },
+    async answerSuggestion(id, accept) {
+      suggestions = suggestions.filter(x => x.id !== id);
+      if (!accept) {
+        return null;
+      }
+      const receipt = addRule('decline', 'No insurance calls');
+      rules = rules.map(r =>
+        r.id === receipt.ruleId ? {...r, source: 'noticed'} : r,
+      );
+      return receipt;
+    },
+    async answerReminder(id) {
+      reminders = reminders.filter(r => r.id !== id);
     },
   };
 }

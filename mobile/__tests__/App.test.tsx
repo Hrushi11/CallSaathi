@@ -23,6 +23,22 @@ describe('App shell', () => {
     await fireEvent.press(screen.getAllByText('Calls')[0]);
     expect(await screen.findByText('Rahul Mehta')).toBeTruthy();
     await fireEvent.press(screen.getAllByText('Rules')[0]);
-    expect(await screen.findByText('Rules is not built yet.')).toBeTruthy();
+    expect(await screen.findByText('Amma always rings')).toBeTruthy();
+    await fireEvent.press(screen.getAllByText('You')[0]);
+    expect(await screen.findByText('What Saathi knows')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('you-people'));
+    expect(
+      await screen.findByText('Rings in every mode · 2 numbers'),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('people-blocked'));
+    expect(await screen.findByText('+91 97••• 1122')).toBeTruthy();
+  });
+
+  it('opens a placeholder for a destination that is not built yet', async () => {
+    await render(<App client={createMockClient('healthy', 0)} />);
+    await screen.findByText('Answering your calls');
+    await fireEvent.press(screen.getAllByText('You')[0]);
+    await fireEvent.press(await screen.findByTestId('you-family'));
+    expect(await screen.findByText('Family is not built yet.')).toBeTruthy();
   });
 });

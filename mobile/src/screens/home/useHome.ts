@@ -56,5 +56,25 @@ export function useHome() {
     [api],
   );
 
-  return {state, reload, play};
+  const answerReminder = useCallback(
+    (id: string, save: boolean) => {
+      setState(prev =>
+        prev.phase === 'ready'
+          ? {
+              phase: 'ready',
+              data: {
+                ...prev.data,
+                suggestedReminders: (prev.data.suggestedReminders ?? []).filter(
+                  r => r.id !== id,
+                ),
+              },
+            }
+          : prev,
+      );
+      api.answerReminder(id, save).catch(() => {});
+    },
+    [api],
+  );
+
+  return {state, reload, play, answerReminder};
 }
