@@ -14,6 +14,7 @@ import {Sheet} from './components/Sheet';
 import {Text} from './components/Text';
 import {UndoProvider} from './components/UndoBar';
 import {VoiceProvider} from './components/VoiceProvider';
+import {GuardianAlertHost} from './screens/family/GuardianAlert';
 import {IncomingHost} from './screens/live/IncomingHost';
 import {OnboardingFlow} from './screens/onboarding/OnboardingFlow';
 import {fontAssets} from './theme/fonts';
@@ -58,6 +59,7 @@ function Shell({dev, onboarding}: ShellProps) {
           <VoiceProvider>
             <RootTabs onHomeLongPress={onHomeLongPress} />
             <IncomingHost />
+            <GuardianAlertHost />
           </VoiceProvider>
         )}
       </UndoProvider>

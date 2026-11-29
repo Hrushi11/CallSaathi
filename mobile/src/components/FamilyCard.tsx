@@ -13,13 +13,21 @@ type Props = {
   onCall: () => void;
   onWhatICanSee: () => void;
   onHelpFix: () => void;
+  /** On the dashboard itself, the link to the dashboard is left out. */
+  hideDetailsLink?: boolean;
 };
 
 /**
  * A guardian's view of their parent, pinned under the state line (P-18).
  * Status, counts and flags only: restraint is the feature.
  */
-export function FamilyCard({family, onCall, onWhatICanSee, onHelpFix}: Props) {
+export function FamilyCard({
+  family,
+  onCall,
+  onWhatICanSee,
+  onHelpFix,
+  hideDetailsLink,
+}: Props) {
   const {colors, metrics} = useTheme();
   const broken = family.status.kind === 'not_answering';
   return (
@@ -76,12 +84,14 @@ export function FamilyCard({family, onCall, onWhatICanSee, onHelpFix}: Props) {
           label={strings.family.call(family.name)}
           onPress={onCall}
         />
-        <Button
-          kind="text"
-          tone="inkMuted"
-          label={strings.family.whatICanSee}
-          onPress={onWhatICanSee}
-        />
+        {hideDetailsLink ? null : (
+          <Button
+            kind="text"
+            tone="inkMuted"
+            label={strings.family.whatICanSee}
+            onPress={onWhatICanSee}
+          />
+        )}
       </View>
     </View>
   );

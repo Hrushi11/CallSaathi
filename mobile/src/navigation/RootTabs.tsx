@@ -1,4 +1,5 @@
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
+import {useNavigation} from '@react-navigation/native';
 import React from 'react';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Icon, IconName} from '../components/Icon';
@@ -41,6 +42,12 @@ function HomeTab() {
   const voice = useVoice();
   const notify = useUndoBar();
   const later = (name: string) => () => notify({text: strings.notBuilt(name)});
+  const navigation = useNavigation();
+  // Family lives inside the You tab; it never gets a tab of its own.
+  const openFamily = () =>
+    navigation.navigate(
+      ...(['You', {screen: 'Family', initial: false}] as never),
+    );
   return (
     <HomeScreen
       refreshToken={useFocusToken() + voice.epoch}
@@ -49,8 +56,8 @@ function HomeTab() {
         onRepairForwarding: later(strings.repair.simAction),
         onRenew: later(strings.repair.planAction),
         onDemoCall: later(strings.home.tryDemo),
-        onFamilyDetails: later(strings.family.whatICanSee),
-        onHelpFamily: later(strings.you.family),
+        onFamilyDetails: openFamily,
+        onHelpFamily: openFamily,
       }}
     />
   );

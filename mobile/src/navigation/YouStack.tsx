@@ -8,6 +8,8 @@ import {ScreenHeader} from '../components/ScreenHeader';
 import {Text} from '../components/Text';
 import {useVoice} from '../components/VoiceProvider';
 import {useFocusToken} from '../lib/useFocusToken';
+import {FamilyRulesScreen} from '../screens/family/FamilyRulesScreen';
+import {FamilyScreen} from '../screens/family/FamilyScreen';
 import {BlockedScreen} from '../screens/you/BlockedScreen';
 import {KnowsScreen} from '../screens/you/KnowsScreen';
 import {PeopleScreen} from '../screens/you/PeopleScreen';
@@ -24,6 +26,8 @@ export type YouStackParams = {
   Knows: undefined;
   Tasks: undefined;
   Reminders: undefined;
+  Family: undefined;
+  FamilyRules: {name: string};
   /** A destination whose screen lands in a later part of BUILD_PLAN.md. */
   Later: {destination: YouDestination};
 };
@@ -48,6 +52,8 @@ function HubRoute({navigation}: P<'YouHub'>) {
           navigation.navigate('Tasks');
         } else if (destination === 'reminders') {
           navigation.navigate('Reminders');
+        } else if (destination === 'family') {
+          navigation.navigate('Family');
         } else {
           navigation.navigate('Later', {destination});
         }
@@ -100,6 +106,25 @@ function RemindersRoute({navigation}: P<'Reminders'>) {
   );
 }
 
+function FamilyRoute({navigation}: P<'Family'>) {
+  return (
+    <FamilyScreen
+      refreshToken={useFocusToken()}
+      onBack={() => navigation.goBack()}
+      onOpenRules={name => navigation.navigate('FamilyRules', {name})}
+    />
+  );
+}
+
+function FamilyRulesRoute({navigation, route}: P<'FamilyRules'>) {
+  return (
+    <FamilyRulesScreen
+      name={route.params.name}
+      onBack={() => navigation.goBack()}
+    />
+  );
+}
+
 function LaterRoute({navigation, route}: P<'Later'>) {
   const {colors, metrics} = useTheme();
   const name = strings.you[route.params.destination];
@@ -124,6 +149,8 @@ export function YouStack() {
       <Stack.Screen name="Knows" component={KnowsRoute} />
       <Stack.Screen name="Tasks" component={TasksRoute} />
       <Stack.Screen name="Reminders" component={RemindersRoute} />
+      <Stack.Screen name="Family" component={FamilyRoute} />
+      <Stack.Screen name="FamilyRules" component={FamilyRulesRoute} />
       <Stack.Screen name="Later" component={LaterRoute} />
     </Stack.Navigator>
   );

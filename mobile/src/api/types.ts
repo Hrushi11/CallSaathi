@@ -118,6 +118,66 @@ export type Reminder = {
   at: string;
 };
 
+/** What a guardian is told when a scam call to their parent is stopped. */
+export type ScamAlert = {
+  id: string;
+  /** The protected person. */
+  name: string;
+  number: string;
+  at: string;
+  /** The claim and the ask, in one plain paragraph (SCM-4). */
+  text: string;
+  claimed: string;
+  askedFor: string;
+  audio?: AudioRef;
+  durationSec: number;
+};
+
+/** Counts and flags for one day. Never names, numbers or transcripts (SEN-4). */
+export type DailySummary = {
+  day: string;
+  screened: number;
+  putThrough: number;
+  messages: number;
+  salesDeclined: number;
+  suspicious: number;
+  /** The claim made in a suspicious call, never the transcript (SCM-13). */
+  claim?: string;
+};
+
+export type SetupMirrorStep = {
+  key: 'language' | 'consent' | 'forwarding' | 'test';
+  status: 'done' | 'current' | 'pending';
+  /** e.g. the language chosen. */
+  detail?: string;
+};
+
+/** Where a guardian stands with the parent they protect. */
+export type FamilyData =
+  | {state: 'none'}
+  | {state: 'inviting'; name: string; language: string}
+  | {
+      state: 'setting_up';
+      name: string;
+      number: string;
+      operator: Operator;
+      steps: SetupMirrorStep[];
+      /** Minutes without progress, when setup looks stuck. */
+      stalledMinutes?: number;
+    }
+  | {
+      state: 'linked';
+      summary: FamilySummary;
+      week: {screened: number; scamAt?: string; suspicious: number};
+      /** When the parent gave spoken consent (SEN-3). */
+      allowedOn: string;
+      members: {name: string; addedBy: string; at: string}[];
+      maxMembers: number;
+      daily?: DailySummary;
+      lastAlert?: ScamAlert;
+    }
+  | {state: 'ended'; name: string; endedOn: string};
+
 /** A call the agent is putting through, shown before the user answers. */
 export type PutThrough = {
   id: string;
@@ -395,6 +455,18 @@ export interface ApiClient {
   snoozeReminder(id: string): Promise<void>;
   completeReminder(id: string): Promise<void>;
   restoreReminder(id: string): Promise<void>;
+
+  getFamily(): Promise<FamilyData>;
+  /** Texts the parent a link. Their own spoken consent comes next. */
+  inviteParent(name: string, number: string): Promise<void>;
+  resendInvite(): Promise<void>;
+  /** A scam alert the guardian has not yet seen, if any. */
+  getFamilyAlert(): Promise<ScamAlert | null>;
+  dismissFamilyAlert(id: string): Promise<void>;
+  /** The parent's rules, editable remotely with their knowledge (SEN-10). */
+  getFamilyRules(): Promise<Rule[]>;
+  /** Resolves with the sentence spoken to the parent about the change. */
+  setFamilyRuleActive(ruleId: string, active: boolean): Promise<{told: string}>;
 
   onboarding: OnboardingApi;
 }

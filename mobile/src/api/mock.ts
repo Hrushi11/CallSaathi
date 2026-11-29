@@ -8,6 +8,12 @@ import {
   demoRules,
   demoSuggestions,
 } from './mockRules';
+import {
+  FamilyScenario,
+  demoAlert,
+  demoFamily,
+  demoFamilyRules,
+} from './mockFamily';
 import {createMockOnboarding} from './mockOnboarding';
 import {demoBookings, demoSavedReminders, demoTasks} from './mockTasks';
 import {VoiceScript, createScriptedSession} from './mockVoice';
@@ -46,7 +52,32 @@ export const scenarios = [
   'putThroughConnect',
   'onboarding',
   'onboardingResume',
+  'guardianAlert',
+  'familyInviting',
+  'familySetup',
+  'familyStalled',
+  'familyEnded',
 ] as const;
+
+function familyKind(scenario: string): FamilyScenario {
+  switch (scenario) {
+    case 'guardian':
+    case 'guardianAlert':
+      return 'linked';
+    case 'guardianBroken':
+      return 'broken';
+    case 'familyInviting':
+      return 'inviting';
+    case 'familySetup':
+      return 'setting_up';
+    case 'familyStalled':
+      return 'stalled';
+    case 'familyEnded':
+      return 'ended';
+    default:
+      return 'none';
+  }
+}
 
 /** Scenarios that show setup instead of the tabs. */
 export function isOnboarding(scenario: string): boolean {
@@ -130,8 +161,13 @@ function homeFor(scenario: Scenario): HomeCore {
     case 'putThroughUrgent':
     case 'putThroughOrdinary':
     case 'putThroughConnect':
+    case 'familyInviting':
+    case 'familySetup':
+    case 'familyStalled':
+    case 'familyEnded':
       return {status: {kind: 'answering'}, offline: false, digests: digests()};
     case 'guardian':
+    case 'guardianAlert':
       return {
         status: {kind: 'answering'},
         offline: false,
@@ -261,6 +297,9 @@ export function createMockClient(
   const removedFacts = new Map<string, (typeof facts)[number]>();
   let suggestions = empty ? [] : demoSuggestions();
   let reminders = demoReminders();
+  let family = demoFamily(familyKind(scenario));
+  let familyRules = demoFamilyRules();
+  let familyAlert = scenario === 'guardianAlert' ? demoAlert() : null;
   let tasks = empty ? [] : demoTasks();
   let bookings = empty ? [] : demoBookings();
   let saved = empty ? [] : demoSavedReminders();
@@ -758,6 +797,33 @@ export function createMockClient(
               ? setup
               : home[voiceTurn++ % home.length];
       return createScriptedSession(script, delayMs === 0 ? 0 : 160);
+    },
+
+    async getFamily() {
+      await wait();
+      return family;
+    },
+    async inviteParent(name) {
+      family = {state: 'inviting', name, language: 'Hindi'};
+    },
+    async resendInvite() {},
+    async getFamilyAlert() {
+      return familyAlert;
+    },
+    async dismissFamilyAlert() {
+      familyAlert = null;
+    },
+    async getFamilyRules() {
+      await wait();
+      return familyRules;
+    },
+    async setFamilyRuleActive(ruleId, active) {
+      const rule = familyRules.find(r => r.id === ruleId);
+      familyRules = familyRules.map(r =>
+        r.id === ruleId ? {...r, state: active ? 'active' : 'paused'} : r,
+      );
+      const verb = active ? 'turned on' : 'paused';
+      return {told: `Rohan ${verb} “${rule?.sentence ?? ''}”.`};
     },
 
     onboarding: createMockOnboarding({

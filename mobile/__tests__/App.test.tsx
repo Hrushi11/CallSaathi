@@ -34,11 +34,20 @@ describe('App shell', () => {
     expect(await screen.findByText('+91 97••• 1122')).toBeTruthy();
   });
 
+  it('opens Family from the guardian card on Home, inside the You tab', async () => {
+    await render(<App client={createMockClient('guardian', 0)} />);
+    await fireEvent.press(await screen.findByText('See what I can see'));
+    expect(await screen.findByText('What I can see')).toBeTruthy();
+    expect(screen.getByText('Linked family · 2 of 3')).toBeTruthy();
+  });
+
   it('opens a placeholder for a destination that is not built yet', async () => {
     await render(<App client={createMockClient('healthy', 0)} />);
     await screen.findByText('Answering your calls');
     await fireEvent.press(screen.getAllByText('You')[0]);
-    await fireEvent.press(await screen.findByTestId('you-family'));
-    expect(await screen.findByText('Family is not built yet.')).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId('you-privacy'));
+    expect(
+      await screen.findByText('Privacy and recordings is not built yet.'),
+    ).toBeTruthy();
   });
 });

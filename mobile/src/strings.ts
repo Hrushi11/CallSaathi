@@ -622,6 +622,85 @@ export const strings = {
     doneToast: 'Reminder done',
     laterToast: 'I’ll remind you in an hour',
   },
+  // Family copy uses the parent's name or "they" where DESIGN_SPEC writes
+  // "her" or "she", so the app never assumes a pronoun.
+  fam: {
+    title: 'Family',
+    emptyTitle: 'Protect a parent',
+    emptyBody:
+      'Saathi answers strangers before their phone rings, stops scam calls, and tells you straight away.',
+    willSee: ['Scam alerts, straight away', 'A daily count of calls screened'],
+    wontSee: ['Who called them', 'What anyone said'],
+    setUp: 'Set this up for a parent',
+    permissionNote: 'They’ll be asked for their permission in their own voice.',
+    // Not in the specs: the two fields that say who to invite.
+    inviteTitle: 'Who should I protect?',
+    inviteName: 'What you call them',
+    inviteNumber: 'Their mobile number',
+    inviteSend: 'Text them a link',
+    texted: (name: string) => `I’ve texted ${name} a link`,
+    textedBody: (language: string) =>
+      `When they open it, I’ll speak to them in ${language} and ask their permission. You’ll see their progress here.`,
+    resend: 'Send the link again',
+    resent: 'I’ve sent the link again',
+    settingUp: (name: string) => `${name} is setting up`,
+    step: {
+      language: (detail?: string) =>
+        detail ? `Chose a language — ${detail}` : 'Choosing a language',
+      consent: () => 'Gave permission',
+      forwarding: () => 'Turning on call forwarding',
+      test: () => 'Test call',
+    },
+    stuckNote: (operator: string) =>
+      `On ${operator}. This is the step people get stuck on.`,
+    stalled: (minutes: number) => `No progress for ${minutes} minutes.`,
+    callAndHelp: (name: string) => `Call ${name} and help`,
+    thisWeek: 'This week',
+    screened: (n: number) => `${n} ${n === 1 ? 'call' : 'calls'} screened`,
+    scamStopped: '1 scam stopped — ',
+    suspicious: (n: number) =>
+      `${n} suspicious ${n === 1 ? 'call' : 'calls'} not connected`,
+    canSeeTitle: 'What I can see',
+    canSee: ['Scam alerts, straight away', 'Daily counts of calls screened'],
+    cannotSee: (name: string) => [
+      `Who called ${name}`,
+      'What anyone said',
+      `${name}’s recordings or transcripts`,
+      `Where ${name} is`,
+    ],
+    allowed: (name: string, date: string) =>
+      `${name} allowed this on ${date}. They can end it at any time, and I’ll remind them every 90 days.`,
+    linked: (n: number, max: number) => `Linked family · ${n} of ${max}`,
+    addedBy: (who: string, date: string) => `added by ${who} · ${date}`,
+    contacts: (name: string) => `${name}’s important contacts`,
+    daily: {
+      screened: 'Calls screened',
+      putThrough: (name: string) => `Put through to ${name}`,
+      messages: 'Messages taken',
+      sales: 'Sales calls declined',
+      suspicious: 'Suspicious, not connected',
+    },
+    alert: {
+      title: 'Scam call stopped',
+      safe: (name: string) =>
+        `${name} was not connected and has been told there is nothing to do.`,
+      hear: 'Hear it',
+      whatSaid: 'What they said',
+      // Not in the specs: US-FAM-4 asks for a line on what is not included.
+      onlyThis: (name: string) => `This is all I share about ${name}’s calls.`,
+      close: 'Close',
+    },
+    remote: {
+      banner: (name: string) =>
+        `${name} will be told about any change you make here.`,
+      told: (name: string, sentence: string) =>
+        `I’ve told ${name}: “${sentence}”`,
+    },
+    ended: (name: string, date: string) => `${name} ended this on ${date}`,
+    endedBody: (name: string) =>
+      `${name} is still protected. I no longer send you their alerts.`,
+    endedNote: 'If they want to, they can link you again from their own phone.',
+  },
   actionFailed: 'I couldn’t do that. Try again.',
   undo: 'Undo',
   keyboardDone: 'Done',
