@@ -4,8 +4,8 @@ CallSaathi - AI phone agent using the OpenAI Realtime API.
 Phone call -> Exotel Voicebot -> this server -> OpenAI Realtime -> AI voice back to the caller.
 
 Setup:
-  pip install websockets
-  export OPENAI_API_KEY="sk-..."
+  pip install websockets python-dotenv
+  Put OPENAI_API_KEY=sk-... in a .env file next to this script
   python3 agent_openai.py
   cloudflared tunnel --url http://localhost:7860
   Voicebot applet URL: wss://<tunnel-host>/ws
@@ -14,16 +14,32 @@ import asyncio
 import base64
 import json
 import os
+import sys
 from array import array
+from pathlib import Path
 
+from dotenv import load_dotenv
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
+
+# Load settings from .env next to this file; fall back to .env.example if .env doesn't exist.
+HERE = Path(__file__).resolve().parent
+for name in (".env", ".env.example"):
+    if (HERE / name).exists():
+        load_dotenv(HERE / name)
+        print(f"Loaded settings from {name}")
+        if name == ".env.example":
+            print("  Warning: rename .env.example to .env so your key never gets pushed to GitHub.")
+        break
+
+API_KEY = "" # take from the .env
+if not API_KEY or API_KEY.startswith("your"):
+    sys.exit("OPENAI_API_KEY is missing. Add a line like OPENAI_API_KEY=sk-... to your .env file.")
 
 PORT = 7860
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-realtime-2.1")
 VOICE = os.environ.get("OPENAI_VOICE", "marin")
 OPENAI_URL = f"wss://api.openai.com/v1/realtime?model={MODEL}"
-API_KEY = os.environ["OPENAI_API_KEY"]
 CHUNK = 3200  # 200 ms of 8 kHz audio; Exotel wants outgoing chunks in multiples of 320 bytes
 
 # Edit this to change how your AI behaves on calls.

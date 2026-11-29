@@ -65,7 +65,7 @@ Kept from SCAFFOLD.md unchanged: Go for the call path (ADR-008), React Native + 
 
 ### To install on this machine
 
-Go (`brew install go`) and `ngrok`. The app needs only Node and Expo Go on a phone; a JDK and the Android SDK are needed later for the native Android parts. Docker is not needed.
+Go (`brew install go`) and `cloudflared` for a Cloudflare quick tunnel. The app needs only Node and Expo Go on a phone; a JDK and the Android SDK are needed later for the native Android parts. Docker is not needed.
 
 ---
 
@@ -209,4 +209,4 @@ Because the number is Indian, forwarding to it is an ordinary domestic forward: 
 
 - **Vendors.** Which ASR, TTS and LLM providers do you have accounts for? They must stream and handle Hindi, Hinglish and Indian English on 8 kHz phone audio. I have not picked any.
 - **Exotel:** the number 020 4856 5367 with a call flow that streams to this server. See the checklist in BUILD_PLAN.md.
-- **OK to install** Go and ngrok now, and a JDK plus Android SDK when we reach step 5.
+- **Installed:** Go and `cloudflared`. A JDK and the Android SDK are installed for the native Android parts later.

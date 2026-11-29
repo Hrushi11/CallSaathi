@@ -26,6 +26,7 @@ Requirements: Go 1.27 or later.
 ```sh
 cp .env.example .env   # then set APP_API_TOKEN, HASH_PEPPER, USER_MSISDN
 make dev               # runs the server on :3000; http://localhost:3000/healthz
+make tunnel            # a Cloudflare quick tunnel, so Exotel can reach this machine
 make test              # unit and integration tests
 make lint              # go vet and golangci-lint
 ```

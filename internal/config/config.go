@@ -28,7 +28,8 @@ type Config struct {
 	AppAPIToken string
 	// HashPepper is mixed into phone-number hashes.
 	HashPepper string
-	// PublicURL is the public HTTPS base URL Exotel reaches (ngrok).
+	// PublicURL is the public HTTPS base URL Exotel reaches, from a
+	// Cloudflare quick tunnel.
 	PublicURL string
 	// Exotel credentials, for placing calls (put-through). Receiving a
 	// call needs none of them.

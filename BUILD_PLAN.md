@@ -131,7 +131,7 @@ Nothing here blocks building or unit-testing B-3; all of it is needed before the
 
 **Reaching this machine**
 
-- [ ] An ngrok account and its auth token, then `ngrok http 3000`. Put the HTTPS URL in `.env` as `PUBLIC_URL`. A free ngrok URL changes on every restart, which means editing the Exotel flow each time; a reserved domain avoids that.
+- [ ] A Cloudflare quick tunnel: run `cloudflared tunnel --url http://localhost:3000` and put the `https://….trycloudflare.com` address it prints in `.env` as `PUBLIC_URL`. No account is needed. The address changes every time the tunnel restarts, so the Exotel flow has to be edited each time; keep the tunnel running during a demo.
 
 **The Exotel call flow** (I'll give exact values once B-3 is built)
 

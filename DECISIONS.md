@@ -94,6 +94,7 @@ All of it is marked "Not in the specs" in `mobile/src/strings.ts`. Decided by Cl
 | D-49 | How does audio reach the backend on Exotel? | Exotel's Voicebot applet, which opens a WebSocket and exchanges 8 kHz 16-bit PCM both ways | It is Exotel's bidirectional streaming product and supports `clear`, which barge-in needs | Claude |
 | D-50 | Exotel's docs list the `ForwardedFrom` parameter as deprecated, so a forwarded call may not say which number diverted it | The prototype does not depend on it: one user, one number, so the number called identifies the user | This is spike item 3 in TECH_SPEC §24. With one number per user it is not needed; a shared-number design would be, and should be checked with Exotel before anyone plans on it | Claude |
 | D-51 | Where does the recorded-greeting fallback live? | In the Exotel call flow, as the step after the Voicebot applet | It must work when this server is down, so it cannot be served by this server | Claude |
+| D-52 | How does Exotel reach a laptop? | A Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:3000`), not ngrok | No account needed. Its address changes on every restart, so the Exotel flow must be re-pointed each time | Neevesh |
 | D-39 | Who builds the AI (speech recognition, speech, dialogue, scam classifier)? | Hrushikesh. The app has interfaces and scripted stand-ins only | — | Neevesh |
 
 ## Still open
