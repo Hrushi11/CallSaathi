@@ -248,8 +248,12 @@ export type CallFlag =
   /** The caller spoke a language the agent does not support yet. */
   | 'language_unsupported';
 
-/** A local asset id (mock) or a signed URL (app-api). */
-export type AudioRef = number | string;
+/**
+ * A local asset id (mock), a URL, or a URL with the headers needed to
+ * fetch it (app-api: the recording is behind the app's token).
+ */
+export type AudioRef =
+  number | string | {uri: string; headers?: Record<string, string>};
 
 export type CallSummary = {
   id: string;
@@ -391,6 +395,13 @@ export type SuggestedReminder = {
 export type RuleReceipt = {ruleId: string; sentence: string};
 
 export interface ApiClient {
+  /** True for the real backend: the app then polls for calls as they happen. */
+  live?: boolean;
+  /** Real backend only: false once setup has been finished. */
+  needsSetup?(): Promise<boolean>;
+  /** Hands the prepared export to the phone's share sheet, where built. */
+  exportFile?(): string | null;
+
   getHome(): Promise<HomeData>;
   markDigestPlayed(id: string): Promise<void>;
   /** Newest first, within the retention window. */
@@ -474,7 +485,10 @@ export interface ApiClient {
   /** Builds the export file. Resolves when it is ready to save (US-PRV-6). */
   prepareExport(): Promise<void>;
   deleteRecordings(): Promise<void>;
-  /** Turns off one forwarding condition on the operator (US-ACC-7). */
+  /**
+   * Turns off one forwarding condition on the operator (US-ACC-7).
+   * False when the app cannot do it and the user must dial the code.
+   */
   deactivateForwarding(condition: ForwardCondition): Promise<boolean>;
   deleteAccount(): Promise<void>;
 

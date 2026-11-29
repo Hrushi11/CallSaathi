@@ -188,6 +188,43 @@ export function reminderDue(input: {
   };
 }
 
+/**
+ * A call the agent has just handled, on real data. A stopped scam is
+ * level 1; everything else is one quiet line that the next replaces.
+ */
+export function callHandled(call: {
+  id: string;
+  who?: string;
+  outcome: 'put_through' | 'message' | 'callback' | 'declined' | 'scam';
+  gist?: string;
+}): NotificationContent {
+  if (call.outcome === 'scam') {
+    return {
+      channel: 'scam',
+      id: `scam-${call.id}`,
+      title: 'Scam call stopped',
+      body: call.gist ?? 'I ended the call and blocked the number.',
+      actions: [{key: 'hear', label: 'Hear it'}],
+    };
+  }
+  const who = call.who ?? 'A caller';
+  const title = {
+    put_through: `${who} was put through`,
+    message: `${who} left a message`,
+    callback: `${who} will call again`,
+    declined: call.who
+      ? `I declined a call from ${call.who}`
+      : 'I declined a call',
+  }[call.outcome];
+  return {
+    channel: 'digest',
+    id: `call-${call.id}`,
+    title,
+    body: call.gist ?? '',
+    actions: [],
+  };
+}
+
 /** One of each, for the development menu. */
 export function sampleNotifications(
   now: Date = new Date(),

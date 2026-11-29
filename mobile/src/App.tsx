@@ -5,7 +5,7 @@ import {
 } from '@react-navigation/native';
 import {StatusBar} from 'expo-status-bar';
 import {useFonts} from 'expo-font';
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {Linking, Platform, Pressable} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {ApiProvider} from './api/ApiProvider';
@@ -31,6 +31,7 @@ import {ApiClient} from './api/types';
 import {SessionContext} from './lib/session';
 import {iosSettingsLinks} from './lib/wifiCalling';
 import {RootTabs} from './navigation/RootTabs';
+import {CallWatcher} from './notifications/CallWatcher';
 import {sampleNotifications} from './notifications/content';
 import {setupNotifications, showNotification} from './notifications/system';
 import {ThemeProvider, useTheme} from './theme/ThemeProvider';
@@ -40,7 +41,15 @@ import {ThemeProvider, useTheme} from './theme/ThemeProvider';
  * (the forwarding steps that really dial); every other name is a mock demo
  * state.
  */
-type Source = 'live' | 'liveSetup' | Scenario;
+type Source = 'live' | 'liveSetup' | 'liveFirstRun' | Scenario;
+
+/**
+ * The names that run on the real backend. `liveSetup` (development menu)
+ * opens setup at the forwarding step; `liveFirstRun` is setup from the
+ * start, shown when the server says setup was never finished.
+ */
+const isLive = (s: Source) =>
+  s === 'live' || s === 'liveSetup' || s === 'liveFirstRun';
 type DevMenu = {
   scenario: Source;
   pick: (s: Source) => void;
@@ -187,32 +196,55 @@ export default function App({client, onboarding, senior}: Props) {
     if (client) {
       return client;
     }
-    if ((scenario === 'live' || scenario === 'liveSetup') && rest) {
+    if (isLive(scenario) && rest) {
       return createRestClient({
         ...rest,
-        // Setup on real data opens at the forwarding step, the part that
-        // needs a real phone; the steps before it are the same as the demo.
+        // From the development menu, setup on real data opens at the
+        // forwarding step, the part that needs a real phone.
         fallback: createMockClient(
-          scenario === 'liveSetup' ? 'onboardingResume' : 'firstRun',
+          scenario === 'liveSetup'
+            ? 'onboardingResume'
+            : scenario === 'liveFirstRun'
+              ? 'onboarding'
+              : 'firstRun',
         ),
       });
     }
-    return createMockClient(
-      scenario === 'live' || scenario === 'liveSetup' ? 'healthy' : scenario,
-    );
+    return createMockClient(isLive(scenario) ? 'healthy' : scenario);
   }, [client, rest, scenario]);
 
-  // Deleting the account returns to setup. Only the demo can show that yet.
+  // On real data, an account that never finished setup starts in setup.
+  useEffect(() => {
+    if (scenario !== 'live' || !api.needsSetup) {
+      return;
+    }
+    let cancelled = false;
+    api
+      .needsSetup()
+      .then(needed => {
+        if (needed && !cancelled) {
+          setScenario('liveFirstRun');
+        }
+      })
+      // The server is unreachable: Home shows its own error state.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [api, scenario]);
+
+  // Deleting the account returns to setup.
   const session = useMemo(
     () => ({
       onAccountDeleted: () => {
         if (!client) {
-          setScenario('onboarding');
+          setScenario(isLive(scenario) ? 'liveFirstRun' : 'onboarding');
         }
       },
     }),
-    [client],
+    [client, scenario],
   );
+  const inLiveSetup = scenario === 'liveSetup' || scenario === 'liveFirstRun';
   const seniorMode = senior ?? (!client && isSenior(scenario));
 
   if (!fontsReady) {
@@ -225,11 +257,12 @@ export default function App({client, onboarding, senior}: Props) {
         <ApiProvider client={api}>
           <SessionContext.Provider value={session}>
             <AudioProvider>
+              {inLiveSetup ? null : <CallWatcher />}
               <Shell
                 dev={dev}
                 senior={seniorMode}
                 onboarding={
-                  !client && scenario === 'liveSetup'
+                  !client && inLiveSetup
                     ? {onDone: () => setScenario('live')}
                     : !client && isOnboarding(scenario)
                       ? {onDone: () => setScenario('firstRun')}

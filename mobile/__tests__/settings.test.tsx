@@ -4,7 +4,9 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
 import React from 'react';
+import {Share} from 'react-native';
 import App from '../src/App';
 import {Scenario, createMockClient} from '../src/api/mock';
 import {
@@ -280,6 +282,24 @@ describe('ExportScreen (P-58)', () => {
     finish();
     expect(await screen.findByTestId('export-save')).toBeTruthy();
   });
+
+  it('on real data, "Save the file" hands the export to the share sheet', async () => {
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({action: 'sharedAction', activityType: undefined});
+    const c = {
+      ...client(),
+      prepareExport: async () => {},
+      exportFile: () => '{"calls":[]}',
+    };
+    await renderScreen(<ExportScreen onBack={jest.fn()} />, c);
+    await fireEvent.press(screen.getByTestId('export-prepare'));
+    await fireEvent.press(await screen.findByTestId('export-save'));
+    expect(share).toHaveBeenCalledWith({
+      title: 'CallSaathi export',
+      message: '{"calls":[]}',
+    });
+  });
 });
 
 describe('DeleteAccountScreen (P-58)', () => {
@@ -351,6 +371,24 @@ describe('DeleteAccountScreen (P-58)', () => {
     expect(screen.getAllByText('off')).toHaveLength(3);
     await fireEvent.press(screen.getByTestId('delete-close'));
     expect(onDeleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not claim forwarding is off when the app could not switch it off', async () => {
+    const c = {...client(), deactivateForwarding: async () => false};
+    await renderScreen(
+      <DeleteAccountScreen onBack={jest.fn()} onDeleted={jest.fn()} />,
+      c,
+    );
+    await fireEvent.changeText(screen.getByTestId('delete-input'), 'DELETE');
+    await fireEvent.press(screen.getByTestId('delete-confirm'));
+    expect(await screen.findByTestId('forwarding-off-manual')).toBeTruthy();
+    expect(screen.queryByText('off')).toBeNull();
+    expect(screen.getAllByText('dial the code')).toHaveLength(3);
+    expect(screen.getByText(/dial ##002# and press call/)).toBeTruthy();
+    expect(screen.queryByText(/Your phone rings normally again/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('off-copy'));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('##002#');
+    expect(await screen.findByText('Copied')).toBeTruthy();
   });
 });
 

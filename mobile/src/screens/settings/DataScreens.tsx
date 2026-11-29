@@ -1,6 +1,8 @@
+import * as Clipboard from 'expo-clipboard';
 import React, {useState} from 'react';
-import {ScrollView, StyleSheet, TextInput, View} from 'react-native';
+import {ScrollView, Share, StyleSheet, TextInput, View} from 'react-native';
 import {useApi} from '../../api/ApiProvider';
+import {FORWARDING_OFF_CODE} from '../../api/rest';
 import {ForwardCondition} from '../../api/types';
 import {Button} from '../../components/Button';
 import {Icon} from '../../components/Icon';
@@ -53,7 +55,18 @@ export function ExportScreen({onBack}: {onBack: () => void}) {
           <Button
             testID="export-save"
             label={e.save}
-            onPress={() => notify({text: strings.notBuilt(e.save)})}
+            onPress={() => {
+              // On real data the export is a text file handed to the
+              // phone's share sheet, which offers "Save to Files".
+              const file = api.exportFile?.();
+              if (!file) {
+                notify({text: strings.notBuilt(e.save)});
+                return;
+              }
+              Share.share({title: e.fileTitle, message: file}).catch(() =>
+                notify({text: strings.actionFailed}),
+              );
+            }}
           />
         ) : (
           <Button
@@ -78,7 +91,8 @@ export function ExportScreen({onBack}: {onBack: () => void}) {
 }
 
 const d = strings.set.del;
-type OffState = Record<ForwardCondition, 'idle' | 'running' | 'off'>;
+/** `manual`: the app could not switch it off; the user dials the code. */
+type OffState = Record<ForwardCondition, 'idle' | 'running' | 'off' | 'manual'>;
 
 type DeleteProps = {
   onBack: () => void;
@@ -104,6 +118,7 @@ export function DeleteAccountScreen({
   const [typed, setTyped] = useState('');
   const [off, setOff] = useState<OffState | null>(null);
   const [finished, setFinished] = useState(false);
+  const [copied, setCopied] = useState(false);
   const pad = {paddingHorizontal: metrics.screenPadding};
   const root = [styles.root, {backgroundColor: colors.paper}];
 
@@ -119,8 +134,8 @@ export function DeleteAccountScreen({
       for (const c of conditions) {
         current = {...current, [c]: 'running'};
         setOff(current);
-        await api.deactivateForwarding(c);
-        current = {...current, [c]: 'off'};
+        const done = await api.deactivateForwarding(c);
+        current = {...current, [c]: done ? 'off' : 'manual'};
         setOff(current);
       }
       setFinished(true);
@@ -129,6 +144,8 @@ export function DeleteAccountScreen({
       notify({text: strings.actionFailed});
     }
   };
+
+  const byHand = off ? conditions.some(c => off[c] === 'manual') : false;
 
   if (off) {
     return (
@@ -179,13 +196,37 @@ export function DeleteAccountScreen({
                     {d.off}
                   </Text>
                 ) : null}
+                {off[c] === 'manual' ? (
+                  <Text variant="label" color="attention">
+                    {d.dialYourself}
+                  </Text>
+                ) : null}
               </View>
             ))}
           </View>
-          {finished ? (
+          {finished && !byHand ? (
             <Text variant="bodyLarge" style={styles.finished}>
               {d.finished}
             </Text>
+          ) : null}
+          {finished && byHand ? (
+            <View testID="forwarding-off-manual" style={styles.finished}>
+              <Text variant="bodyLarge">
+                {d.finishedManual(FORWARDING_OFF_CODE)}
+              </Text>
+              <View style={styles.gapLg}>
+                <Button
+                  testID="off-copy"
+                  kind="outline"
+                  label={copied ? d.copied : d.copyCode}
+                  onPress={() => {
+                    Clipboard.setStringAsync(FORWARDING_OFF_CODE)
+                      .then(() => setCopied(true))
+                      .catch(() => notify({text: strings.actionFailed}));
+                  }}
+                />
+              </View>
+            </View>
           ) : null}
         </View>
         {finished ? (

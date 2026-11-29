@@ -868,6 +868,8 @@ export const strings = {
       preparing: 'This can take a few minutes',
       ready: 'Your data is ready',
       save: 'Save the file',
+      // Not in the specs.
+      fileTitle: 'CallSaathi export',
     },
     del: {
       title: 'Delete your account',
@@ -889,6 +891,11 @@ export const strings = {
       off: 'off',
       finished: 'Your account is deleted. Your phone rings normally again.',
       close: 'Close',
+      dialYourself: 'dial the code',
+      finishedManual: (code: string) =>
+        `Your account is deleted. I can’t switch call forwarding off from here. Open the Phone app, dial ${code} and press call, or your calls will keep coming to me.`,
+      copyCode: 'Copy the code',
+      copied: 'Copied',
     },
   },
   actionFailed: 'I couldn’t do that. Try again.',

@@ -135,8 +135,172 @@ describe('REST client', () => {
   it('leaves what the backend does not have yet to the fallback', async () => {
     const {api, calls} = client({});
     expect((await api.getTasks()).tasks).toEqual([]);
-    expect((await api.getPeople()).priority).toEqual([]);
+    expect((await api.getKnowledge()).facts).toEqual([]);
     expect(calls).toHaveLength(0);
+  });
+
+  it('reads people and changes them on the server', async () => {
+    const {api, calls} = client({
+      [`GET ${base}/v1/people`]: {
+        json: {scope: 'priority', priority: [], groups: [], blockedCount: 2},
+      },
+      [`PATCH ${base}/v1/people/p1`]: {status: 204},
+      [`POST ${base}/v1/people/p1/block`]: {status: 204},
+      [`DELETE ${base}/v1/blocked/b1`]: {status: 204},
+    });
+    expect((await api.getPeople()).blockedCount).toBe(2);
+    await api.removePriority('p1');
+    await api.restorePriority('p1');
+    await api.setPersonGroup('p1', 'work');
+    await api.blockPerson('p1');
+    await api.unblockNumber('b1');
+    expect(calls.slice(1, 4).map(c => c.body)).toEqual([
+      '{"priority":false}',
+      '{"priority":true}',
+      '{"group":"work"}',
+    ]);
+    await expect(api.reblockNumber('b1')).rejects.toThrow();
+  });
+
+  it('starts and ends Do Not Disturb on the server', async () => {
+    const {api, calls} = client({
+      [`PUT ${base}/v1/quiet`]: {status: 204},
+      [`DELETE ${base}/v1/quiet`]: {status: 204},
+    });
+    await api.startQuiet('2026-11-29T14:00:00Z');
+    await api.endQuiet();
+    expect(calls[0].body).toBe('{"until":"2026-11-29T14:00:00Z"}');
+    expect(calls[1].method).toBe('DELETE');
+  });
+
+  it('hands a recording to the player with the token, never as a bare link', async () => {
+    const {api} = client({
+      [`GET ${base}/v1/calls/c1`]: {
+        json: {
+          id: 'c1',
+          at: '2026-11-29T10:00:00Z',
+          outcome: 'message',
+          durationSec: 31,
+          flags: [],
+          audio: '/v1/calls/c1/recording',
+          callerLabel: 'Caller',
+          userLanguage: 'English',
+        },
+      },
+      [`GET ${base}/v1/calls`]: {
+        json: [
+          {
+            id: 'c2',
+            at: '2026-11-29T10:00:00Z',
+            outcome: 'declined',
+            durationSec: 4,
+            flags: [],
+          },
+        ],
+      },
+    });
+    expect((await api.getCall('c1')).audio).toEqual({
+      uri: `${base}/v1/calls/c1/recording`,
+      headers: {Authorization: 'Bearer app-secret'},
+    });
+    expect((await api.getCalls())[0].audio).toBeUndefined();
+  });
+
+  it('lays what the server keeps over the defaults, and saves changes there', async () => {
+    const {api, calls} = client({
+      [`GET ${base}/v1/settings`]: {
+        json: {userName: 'Neevesh', language: 'hi', audioRetention: 7},
+      },
+      [`PATCH ${base}/v1/settings`]: {
+        json: {userName: 'Neevesh', language: 'hi', audioRetention: 0},
+      },
+    });
+    const first = await api.getSettings();
+    expect(first.userName).toBe('Neevesh');
+    expect(first.audioRetention).toBe(7);
+    expect(first.voices.length).toBeGreaterThan(0);
+    const next = await api.updateSettings({audioRetention: 0});
+    expect(next.audioRetention).toBe(0);
+    expect(calls[1].body).toBe('{"audioRetention":0}');
+  });
+
+  it('keeps a plan change for this run only: the server does not hold the plan', async () => {
+    const {api, calls} = client({
+      [`GET ${base}/v1/settings`]: {json: {userName: 'Rohan', language: 'en'}},
+    });
+    const before = await api.getSettings();
+    const after = await api.updateSettings({
+      plan: {...before.plan, pausedUntil: '2026-12-10T00:00:00Z'},
+    });
+    expect(after.plan.pausedUntil).toBe('2026-12-10T00:00:00Z');
+    expect(calls.every(c => c.method === 'GET')).toBe(true);
+  });
+
+  it('shows the real forwarding number in settings', async () => {
+    const f = fakeFetch({
+      [`GET ${base}/v1/settings`]: {json: {userName: 'Rohan', language: 'en'}},
+    });
+    const api = createRestClient({
+      baseUrl: base,
+      token: 'app-secret',
+      fallback: createMockClient('firstRun', 0),
+      agentNumber: '02048565367',
+      fetchImpl: f.impl,
+    });
+    expect((await api.getSettings()).forwarding.number).toBe('02048565367');
+  });
+
+  it('prepares an export the screen can hand to the share sheet', async () => {
+    const {api} = client({
+      [`GET ${base}/v1/export`]: {json: {calls: [], rules: []}},
+    });
+    expect(api.exportFile?.()).toBeNull();
+    await api.prepareExport();
+    expect(JSON.parse(api.exportFile?.() ?? '')).toEqual({
+      calls: [],
+      rules: [],
+    });
+  });
+
+  it('knows whether setup was finished, and finishes it', async () => {
+    const {api, calls} = client({
+      [`GET ${base}/v1/setup`]: {json: {done: false}},
+      [`PUT ${base}/v1/setup`]: {status: 204},
+      [`PATCH ${base}/v1/settings`]: {status: 204},
+    });
+    expect(await api.needsSetup?.()).toBe(true);
+    await api.onboarding.setName('Neevesh');
+    await api.onboarding.setLanguage('hi');
+    await api.onboarding.complete();
+    expect(calls.slice(1).map(c => c.body)).toEqual([
+      '{"userName":"Neevesh"}',
+      '{"language":"hi"}',
+      '{"done":true}',
+    ]);
+  });
+
+  it('says a call is being put through, and passes the answer on', async () => {
+    const {api, calls} = client({
+      [`GET ${base}/v1/incoming`]: {json: {id: 'c9', name: 'Amma'}},
+      [`POST ${base}/v1/incoming/c9`]: {status: 204},
+    });
+    expect((await api.getIncoming())?.name).toBe('Amma');
+    await api.answerIncoming('c9', 'message');
+    expect(calls[1].body).toBe('{"choice":"message"}');
+  });
+
+  it('cannot switch forwarding off by itself, and says so', async () => {
+    const {api, calls} = client({
+      [`DELETE ${base}/v1/account`]: {status: 204},
+      [`DELETE ${base}/v1/recordings`]: {status: 204},
+    });
+    expect(await api.deactivateForwarding('busy')).toBe(false);
+    await api.deleteRecordings();
+    await api.deleteAccount();
+    expect(calls.map(c => c.url)).toEqual([
+      `${base}/v1/recordings`,
+      `${base}/v1/account`,
+    ]);
   });
 });
 
