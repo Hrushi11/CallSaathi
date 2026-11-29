@@ -19,6 +19,7 @@ This repository is a single-user prototype. Start with these documents:
 - **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, the You tab with People, Blocked numbers and What Saathi knows, the voice overlay, Do Not Disturb, the guardian card, the put-through screen, setup (onboarding), Tasks, bookings and Reminders, Family (the guardian's side), Senior mode, and Settings. Of the designed surfaces, only the Android quick-settings tile and home-screen widget are not built. With `mobile/.env` set it runs on the real backend for Home, Calls (with recordings), Rules, People, Blocked numbers, Do Not Disturb, Settings, export and account deletion; everything else still shows demo or empty data.
 - **Backend** (repo root, Go): the store, the rules engine that decides every call's outcome, a REST API for the app, and an internal API for the voice agent.
 - **Voice agent** (`backend/`, Python): answers calls from Exotel using OpenAI's Realtime API, asks the Go server what to do with each call, and saves the transcript, the recording and the outcome.
+- **AI** (`internal/ai/`, Go): Deepgram recognises what you say to Saathi in the app; OpenAI turns it into proposed rules, checks each caller turn for scam signals beside the conversation, and speaks read-backs and the digest. The model only proposes; the server checks, reads back and applies on a yes. `go test -tags live -v ./internal/ai/` runs it against the real services.
 - **Wired together:** a call to 020 4856 5367 is answered by the agent and shows up in the app's Home, Calls and Rules. A correction made in the app changes how the next call from that number is handled.
 
 ## Running the whole thing
@@ -67,6 +68,7 @@ On first run it creates `data/saathi.db` and seeds the one demo user, their cont
 | `internal/config/`, `internal/id/`, `internal/phone/`, `internal/httpx/` | Settings from the environment, ids and number hashes, phone-number normalisation, the router |
 | `migrations/` | SQL, embedded in the binary and applied at start-up |
 | `internal/api/` | `/v1/*` for the app, `/internal/*` for the voice agent, each with its own secret |
+| `internal/ai/` | The model vendors: Deepgram (speech recognition) and OpenAI (understanding, scam check, speech). Nothing here can change a rule or a call |
 | `seed/demo.json` | The demo user |
 | `backend/agent.py` | The voice agent's two WebSockets: Exotel and OpenAI Realtime |
 | `backend/call_logic.py` | What the agent is told, what it asks the rules engine, what is saved. No network code |

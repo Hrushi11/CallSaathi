@@ -63,11 +63,12 @@ These need native code, a backend or a later part, and are wired in the part nam
 | Stub | Wired in |
 | --- | --- |
 | Real recordings | **Done on real data.** The agent saves each call as a WAV and the app plays it |
-| Digest audio on Home | B-6 |
-| "Reply" and "Remind me" on a call | AI part (they are voice actions) |
+| Digest audio on Home | **Done on real data.** The stored lines are spoken |
+| "Reply" on a call | Needs the agent to place outbound calls |
+| "Remind me" on a call | Reminders now come from the call itself: a commitment the caller asked for is offered on Home and saved on a yes |
 | "Change the time" on a reminder, and "Change" on a suggested reminder | Needs a time picker; not designed |
 | The due-reminder notification (P-39) | UI-10 |
-| The voice overlay plays a scripted exchange: no microphone, recognition or speech | AI part (B-4 interfaces) |
+| The voice overlay | **Done on real data.** It records, recognises (Deepgram), understands and reads back (OpenAI), and applies on a yes. On demo data it still plays a scripted exchange |
 | The put-through screen is raised by mock data, and Answer and Message only dismiss it | Native incoming-call handling, after B-7 |
 | Do Not Disturb's persistent notification | UI-10 |
 | "Grant" on a rule that needs a permission; "change" contact scope | Kotlin modules, UI-5 |
@@ -77,13 +78,13 @@ These need native code, a backend or a later part, and are wired in the part nam
 | Remote editing can switch a parent's rules on and off; adding a contact for them is done by voice | AI part |
 | The guardian's daily-summary notification (P-44) and the scam push | UI-10 |
 | Senior mode: nothing is spoken aloud; "Hear all of them" and "Fix this" say "not built yet"; the full-screen cards are raised by mock data, and answering one only dismisses it | AI part and backend |
-| Microphone capture and live transcript | AI part |
+| Live transcript while speaking | The words appear when you tap to stop, not as you speak; streaming recognition is not built |
 | On real data, forwarding in setup is done by hand step by step and the test call is real (DECISIONS.md D-63 to D-65). Still simulated: the SMS code, the permission dialogs, and one-tap forwarding on Android | Kotlin modules in an Expo development build and the backend, after B-6 |
 | "Change my voice" in setup | UI-9 |
 | The under-18 exit screen (US-ONB-14): the design uses a checkbox, which leaves no way to declare being under 18 | Needs a design decision |
 | Sanchar Saathi report: opens the portal, details are not sent to it | Open question in TECH_SPEC §27 |
 | Payment sheet | Out of prototype scope |
-| Real data for What Saathi knows, Tasks, Reminders, Family and Senior mode | AI part and multi-user accounts |
+| Real data for Tasks, Family and Senior mode | Outbound calling and multi-user accounts. What Saathi knows and Reminders are on real data |
 
 ### Copy written here because the specs give none
 
