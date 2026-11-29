@@ -43,3 +43,7 @@ captures/
 # Logs / temp
 *.log
 tmp/
+
+# Prototype backend
+data/
+bin/

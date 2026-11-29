@@ -27,7 +27,11 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | UI-8 | Senior mode: consent, home, who called, quiet, call family, scam alert, announce a caller, notices | **Built** |
 | UI-9 | Settings: languages and voice, privacy, forwarding, rhythm, plan, export, delete | **Built** |
 | UI-10 | Notifications | **Built** as far as JavaScript reaches; tile and widget not built (DECISIONS.md D-15, D-16) |
-| B-0 | Go scaffold | Next |
+| B-0 | Go scaffold: one binary, config, content-free logging, health endpoint, lint, CI | **Built** |
+| B-1 | Store: SQLite schema, seed, data access | **Built** |
+| B-2 | Rules engine: decision order and tool authorisation | **Built** |
+| B-3 | Telephony: Twilio webhook and media stream | Next |
+| B-4 to B-7 | AI skeleton, orchestrator, REST API, put-through | Planned |
 | B-0 to B-6 | Backend | Planned |
 
 ## Part A · React Native UI

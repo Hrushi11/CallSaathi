@@ -1,4 +1,18 @@
-.PHONY: mobile-install mobile-lint mobile-test mobile-check mobile-start
+.PHONY: dev build test lint mobile-install mobile-lint mobile-test mobile-check mobile-start
+
+# Backend: the one Go binary. PKGS keeps Go tools out of mobile/node_modules.
+PKGS = ./cmd/... ./internal/... ./migrations/...
+dev:
+	go run ./cmd/saathi
+
+build:
+	go build -o bin/saathi ./cmd/saathi
+
+test:
+	go test $(PKGS)
+
+lint:
+	go vet $(PKGS) && golangci-lint run $(PKGS)
 
 mobile-install:
 	cd mobile && npm ci

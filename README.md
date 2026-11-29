@@ -17,7 +17,30 @@ This repository is a single-user prototype. Start with these documents:
 ## What is built
 
 - **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, the You tab with People, Blocked numbers and What Saathi knows, the voice overlay, Do Not Disturb, the guardian card, the put-through screen, setup (onboarding), Tasks, bookings and Reminders, Family (the guardian's side), Senior mode, and Settings. Of the designed surfaces, only the Android quick-settings tile and home-screen widget are not built. It runs on mock data; the other You destinations are placeholders.
-- **Backend:** not started.
+- **Backend** (repo root, Go): one binary with config, a logger that withholds call content, a health endpoint, the SQLite store with the seeded demo user, and the rules engine that decides every call's outcome. It does not answer calls yet: telephony, the AI interfaces, the call loop and the app's REST API come next.
+
+## Backend
+
+Requirements: Go 1.27 or later.
+
+```sh
+cp .env.example .env   # then set APP_API_TOKEN, HASH_PEPPER, USER_MSISDN, TWILIO_NUMBER
+make dev               # runs the server on :3000; http://localhost:3000/healthz
+make test              # unit and integration tests
+make lint              # go vet and golangci-lint
+```
+
+On first run it creates `data/saathi.db` and seeds the one demo user, their contacts and a starting rule from `seed/demo.json`.
+
+| Path | Contents |
+| --- | --- |
+| `cmd/saathi/` | The binary's entry point |
+| `internal/policy/` | The rules engine. Pure functions only: no clock, storage or network. It has the final say on every action |
+| `internal/store/` | SQLite access. The only place call content lives |
+| `internal/logging/` | The logger. It drops any attribute that would carry call content or a phone number |
+| `internal/config/`, `internal/id/`, `internal/httpx/` | Settings from the environment, ids and number hashes, the router |
+| `migrations/` | SQL, embedded in the binary and applied at start-up |
+| `seed/demo.json` | The demo user |
 
 ## Mobile app
 
