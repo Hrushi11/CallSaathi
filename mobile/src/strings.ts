@@ -537,6 +537,7 @@ export const strings = {
   },
   actionFailed: 'I couldn’t do that. Try again.',
   undo: 'Undo',
+  keyboardDone: 'Done',
   cancel: 'Cancel',
   notBuilt: (name: string) => `${name} is not built yet.`,
 } as const;

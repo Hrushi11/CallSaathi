@@ -1,7 +1,15 @@
 import React, {createContext, useContext} from 'react';
-import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Icon} from '../../components/Icon';
+import {KeyboardDone} from '../../components/KeyboardDone';
 import {strings} from '../../strings';
 import {useTheme} from '../../theme/ThemeProvider';
 
@@ -31,9 +39,11 @@ export function StepLayout({
   const {colors, metrics} = useTheme();
   const insets = useSafeAreaInsets();
   const banner = useContext(StepBanner);
+  // The pinned action must stay above the keyboard, never under it.
   return (
-    <View
+    <KeyboardAvoidingView
       testID={testID}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={[
         styles.root,
         {backgroundColor: colors.paper, paddingTop: insets.top},
@@ -70,7 +80,8 @@ export function StepLayout({
           {footer}
         </View>
       ) : null}
-    </View>
+      <KeyboardDone />
+    </KeyboardAvoidingView>
   );
 }
 

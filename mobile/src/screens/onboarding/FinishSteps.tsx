@@ -4,6 +4,7 @@ import {useApi} from '../../api/ApiProvider';
 import {Operator, VoiceSession, VoiceState} from '../../api/types';
 import {usePlayback} from '../../components/AudioProvider';
 import {Button} from '../../components/Button';
+import {KEYBOARD_DONE_ID} from '../../components/KeyboardDone';
 import {Icon} from '../../components/Icon';
 import {Player} from '../../components/Player';
 import {Text} from '../../components/Text';
@@ -248,6 +249,7 @@ export function TeachStep({onDone}: {onDone: () => void}) {
       {typing ? (
         <View style={styles.typeRow}>
           <TextInput
+            inputAccessoryViewID={KEYBOARD_DONE_ID}
             testID="teach-input"
             accessibilityLabel={s.typeInstead}
             placeholder={s.typePlaceholder}
@@ -352,6 +354,7 @@ export function NameStep({onBack, onNext}: NameProps) {
           {s.askBody}
         </Text>
         <TextInput
+          inputAccessoryViewID={KEYBOARD_DONE_ID}
           testID="name-input"
           accessibilityLabel={s.placeholder}
           placeholder={s.placeholder}
@@ -416,6 +419,7 @@ export function NameStep({onBack, onNext}: NameProps) {
       </View>
       {spelling ? (
         <TextInput
+          inputAccessoryViewID={KEYBOARD_DONE_ID}
           testID="name-spell-input"
           accessibilityLabel={s.spellPlaceholder}
           placeholder={s.spellPlaceholder}

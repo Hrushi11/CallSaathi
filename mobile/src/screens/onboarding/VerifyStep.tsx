@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, TextInput, View} from 'react-native';
 import {useApi} from '../../api/ApiProvider';
 import {Button} from '../../components/Button';
+import {KEYBOARD_DONE_ID} from '../../components/KeyboardDone';
 import {Icon} from '../../components/Icon';
 import {Text} from '../../components/Text';
 import {formatDuration, formatNumber} from '../../lib/format';
@@ -108,6 +109,7 @@ export function VerifyStep({onBack, onVerified}: Props) {
             +91
           </Text>
           <TextInput
+            inputAccessoryViewID={KEYBOARD_DONE_ID}
             testID="number-input"
             accessibilityLabel={s.label}
             value={digits}
@@ -178,6 +180,7 @@ export function VerifyStep({onBack, onVerified}: Props) {
         })}
       </Pressable>
       <TextInput
+        inputAccessoryViewID={KEYBOARD_DONE_ID}
         ref={input}
         testID="code-input"
         accessibilityLabel={s.label}
