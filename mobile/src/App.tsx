@@ -6,7 +6,7 @@ import {
 import {StatusBar} from 'expo-status-bar';
 import {useFonts} from 'expo-font';
 import React, {useMemo, useState} from 'react';
-import {Pressable} from 'react-native';
+import {Linking, Platform, Pressable} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {ApiProvider} from './api/ApiProvider';
 import {AudioProvider} from './components/AudioProvider';
@@ -29,6 +29,7 @@ import {
 import {createRestClient, restConfigFromEnv} from './api/rest';
 import {ApiClient} from './api/types';
 import {SessionContext} from './lib/session';
+import {iosSettingsLinks} from './lib/wifiCalling';
 import {RootTabs} from './navigation/RootTabs';
 import {sampleNotifications} from './notifications/content';
 import {setupNotifications, showNotification} from './notifications/system';

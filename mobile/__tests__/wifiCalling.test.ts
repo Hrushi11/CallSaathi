@@ -33,10 +33,12 @@ describe('openWifiCallingSettings', () => {
     expect(openSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('iOS: tries the Phone page of Settings, then the app’s settings page', async () => {
+  it('iOS: tries the Mobile Service page of Settings, then the app’s settings page', async () => {
     openURL.mockResolvedValueOnce(undefined);
     expect(await openWifiCallingSettings('ios')).toBe('mobile_network');
-    expect(openURL).toHaveBeenCalledWith('App-prefs:com.apple.mobilephone');
+    expect(openURL).toHaveBeenCalledWith(
+      'App-prefs:root=MOBILE_DATA_SETTINGS_ID',
+    );
     openURL.mockRejectedValueOnce(new Error('not allowed'));
     expect(await openWifiCallingSettings('ios')).toBe('settings');
     expect(sendIntent).not.toHaveBeenCalled();

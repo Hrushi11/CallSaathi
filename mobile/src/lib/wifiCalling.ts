@@ -13,7 +13,7 @@ export function wifiCallingPath(os: string = Platform.OS): string {
  *
  * Android has a settings screen for Wi-Fi calling on most phones, then the
  * mobile-network screen as a fallback. iOS gives apps no supported way to
- * open a particular settings page: the Phone page is tried, and failing
+ * open a particular settings page: the Mobile Service page is tried, and failing
  * that the app's own settings page. Because iOS cannot be relied on to
  * land on the switch, the iPhone flow shows `wifiCallingSteps` first.
  * Returns where it landed, or null if nothing could be opened.
@@ -37,10 +37,11 @@ export async function openWifiCallingSettings(
     }
   } else if (os === 'ios') {
     try {
-      // The Phone page of Settings, which has a Wi-Fi Calling row. This
-      // address is undocumented: on some iOS versions it opens Settings at
-      // its first page, and there is no way to tell from here which happened.
-      await Linking.openURL('App-prefs:com.apple.mobilephone');
+      // The Mobile Service page of Settings, where the Wi-Fi Calling row
+      // is. This address is undocumented: on some iOS versions it opens
+      // Settings at its first page, and there is no way to tell from here
+      // which happened.
+      await Linking.openURL(iosSettingsLinks[0]);
       return 'mobile_network';
     } catch {
       // Not allowed on this iOS version; fall through to the app's page.
@@ -55,12 +56,27 @@ export async function openWifiCallingSettings(
 }
 
 /**
+ * Unofficial addresses for iOS Settings pages, best guess first. Apple
+ * documents none of them and they change between iOS versions, so which
+ * one lands on Mobile Service can only be found by trying them on a phone.
+ * The first is the one the app uses; the development menu lists them all.
+ */
+export const iosSettingsLinks = [
+  'App-prefs:root=MOBILE_DATA_SETTINGS_ID',
+  'App-prefs:root=MOBILE_DATA_SETTINGS_ID&path=WIFI_CALLING',
+  'prefs:root=MOBILE_DATA_SETTINGS_ID',
+  'App-prefs:MOBILE_DATA_SETTINGS_ID&path=WIFI_CALLING',
+  'App-prefs:root=Phone&path=WIFI_CALLING',
+  'App-prefs:com.apple.mobilephone',
+];
+
+/**
  * The way to the switch on an iPhone, step by step. An app cannot open
  * that screen directly, so the steps are shown before Settings is opened.
  */
 export const iosWifiCallingSteps = [
   'Tap “Open Settings” below.',
-  'If you see a Wi-Fi Calling row, tap it. If not, go back to the main Settings list and tap Mobile Service, then Wi-Fi Calling.',
+  'If Settings opens on Mobile Service, tap Wi-Fi Calling. If it opens anywhere else, go back to the main Settings list, tap Mobile Service, then Wi-Fi Calling.',
   'Switch off “Wi-Fi Calling on This iPhone”.',
   'Come back to this app.',
 ];
