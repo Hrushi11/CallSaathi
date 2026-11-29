@@ -1,14 +1,27 @@
-.PHONY: dev tunnel build test lint mobile-install mobile-lint mobile-test mobile-check mobile-start
+.PHONY: dev agent tunnel build test lint agent-test mobile-install mobile-lint mobile-test mobile-check mobile-start
 
 # Backend: the one Go binary. PKGS keeps Go tools out of mobile/node_modules.
 PKGS = ./cmd/... ./internal/... ./migrations/...
 dev:
 	go run ./cmd/saathi
 
-# A public URL for Exotel to reach this machine. Copy the address it prints
-# into .env as PUBLIC_URL.
+# The voice agent: Exotel audio in, OpenAI Realtime, audio out.
+# The agent runs in its own virtual environment, backend/.venv.
+backend/.venv: backend/requirements.txt
+	python3 -m venv backend/.venv
+	backend/.venv/bin/pip install -q -r backend/requirements.txt
+	touch backend/.venv
+
+agent: backend/.venv
+	backend/.venv/bin/python backend/agent.py
+
+agent-test:
+	python3 -m unittest discover -s backend
+
+# A public URL for Exotel to reach the voice agent. Use the address it
+# prints as wss://<host>/ws in the Exotel Voicebot applet.
 tunnel:
-	cloudflared tunnel --url http://localhost:3000
+	cloudflared tunnel --url http://localhost:7860
 
 build:
 	go build -o bin/saathi ./cmd/saathi
