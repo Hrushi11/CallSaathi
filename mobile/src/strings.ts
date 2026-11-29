@@ -9,6 +9,7 @@ export const strings = {
   stateLine: {
     answering: 'Answering your calls',
     notAnswering: 'Not answering — tap to fix',
+    quiet: (time: string, who: string) => `Quiet until ${time} · ${who}`,
     paymentNeeded: 'Not answering — payment needed',
     trouble: 'Saathi is having trouble',
     checking: 'Checking…',
@@ -272,6 +273,55 @@ export const strings = {
     change: 'Change',
     // Not in the specs.
     saved: 'Reminder saved',
+  },
+  voice: {
+    tapToStop: 'Tap to stop',
+    stop: 'Stop',
+    yes: 'Yes, do it',
+    no: 'No, change it',
+    iHeard: 'I heard',
+    error: 'I didn’t catch that.',
+    // Not in the specs: the overlay needs a way out on phones with no back key.
+    close: 'Close',
+    tryAgain: 'Say it again',
+  },
+  quiet: {
+    title: 'How long should I keep it quiet?',
+    oneHour: '1 hour',
+    twoHours: '2 hours',
+    until: (time: string) => `Until ${time}`,
+    choose: 'Choose',
+    hours: (n: number) => `${n} hours`,
+    whoCanReach: 'Who can still reach you',
+    anyoneUrgent: 'anyone who says it’s urgent',
+    start: 'Start',
+    reach: (first: string, others: number) =>
+      others > 0
+        ? `${first} and ${others} ${others === 1 ? 'other' : 'others'} can reach you`
+        : `${first} can reach you`,
+    reachUrgentOnly: 'Anyone who says it’s urgent can reach you',
+    endNow: 'End now',
+    whileQuiet: 'While you were quiet',
+    held: 'Held during your meeting',
+    onDemand: 'On demand',
+  },
+  family: {
+    protected: 'Protected',
+    notAnsweringSince: (day: string) => `Not answering since ${day}`,
+    screened: (n: number) =>
+      `${n} ${n === 1 ? 'call' : 'calls'} screened this week`,
+    scams: (n: number, day: string) =>
+      `${n} ${n === 1 ? 'scam' : 'scams'} stopped on ${day}`,
+    call: (name: string) => `Call ${name}`,
+    whatICanSee: 'See what I can see',
+    // DESIGN_SPEC says "Help her fix it"; the name avoids assuming a pronoun.
+    helpFix: (name: string) => `Help ${name} fix it`,
+  },
+  putThrough: {
+    brand: 'CallSaathi',
+    answer: 'Answer',
+    message: 'Message',
+    holding: 'is holding for you',
   },
   actionFailed: 'I couldn’t do that. Try again.',
   undo: 'Undo',

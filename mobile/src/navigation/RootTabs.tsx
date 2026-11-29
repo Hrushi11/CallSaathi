@@ -2,6 +2,8 @@ import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import React from 'react';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Icon, IconName} from '../components/Icon';
+import {useUndoBar} from '../components/UndoBar';
+import {useVoice} from '../components/VoiceProvider';
 import {HomeScreen} from '../screens/home/HomeScreen';
 import {RulesScreen} from '../screens/rules/RulesScreen';
 import {useFocusToken} from '../lib/useFocusToken';
@@ -27,9 +29,32 @@ const icons: Record<keyof RootTabParams, IconName> = {
 };
 
 function RulesTab() {
-  return <RulesScreen refreshToken={useFocusToken()} />;
+  const voice = useVoice();
+  return (
+    <RulesScreen
+      refreshToken={useFocusToken() + voice.epoch}
+      onTellMe={() => voice.talk('rules')}
+    />
+  );
 }
-const HomeTab = () => <HomeScreen />;
+function HomeTab() {
+  const voice = useVoice();
+  const notify = useUndoBar();
+  const later = (name: string) => () => notify({text: strings.notBuilt(name)});
+  return (
+    <HomeScreen
+      refreshToken={useFocusToken() + voice.epoch}
+      actions={{
+        onTalk: () => voice.talk('home'),
+        onRepairForwarding: later(strings.repair.simAction),
+        onRenew: later(strings.repair.planAction),
+        onDemoCall: later(strings.home.tryDemo),
+        onFamilyDetails: later(strings.family.whatICanSee),
+        onHelpFamily: later(strings.you.family),
+      }}
+    />
+  );
+}
 
 function tabIcon(name: IconName) {
   const TabIcon = ({focused}: {focused: boolean}) => (

@@ -18,6 +18,8 @@ export type Digest = {
   lines: string[];
   durationSec: number;
   played: boolean;
+  /** quiet: prepared when Do Not Disturb ended (DND-9). */
+  badge?: 'quiet' | 'held' | 'on_demand';
 };
 
 export type HomeData = {
@@ -30,7 +32,67 @@ export type HomeData = {
   lastUpdatedAt?: string;
   /** Reminders suggested from calls, awaiting a yes or no (TSK-2). */
   suggestedReminders?: SuggestedReminder[];
+  /** Set while Do Not Disturb is on. Every session has an end (DND-8). */
+  quiet?: {until: string};
+  /** First names of priority contacts, who ring in every mode. */
+  priorityNames: string[];
+  /** Guardian accounts only: the linked parent, pinned under the state line. */
+  family?: FamilySummary;
 };
+
+/**
+ * All a guardian sees by default: status, counts and flags. No caller
+ * names, no transcripts, no recordings (SEN-4).
+ */
+export type FamilySummary = {
+  name: string;
+  number: string;
+  status: {kind: 'protected'} | {kind: 'not_answering'; since: string};
+  screenedThisWeek: number;
+  scamsStopped?: {count: number; lastAt: string};
+};
+
+/** A call the agent is putting through, shown before the user answers. */
+export type PutThrough = {
+  id: string;
+  name: string;
+  relationship?: string;
+  reason?: string;
+  /** The caller claimed urgency: the reason is drawn in attention. */
+  urgent?: boolean;
+  /** Connect mode from a retry task: the person is holding (RTY-8). */
+  holding?: boolean;
+};
+
+export type VoiceState =
+  | {phase: 'listening'; transcript: string}
+  | {phase: 'thinking'; transcript: string}
+  | {phase: 'speaking'; text: string}
+  /** One sentence per rule or action, read back before anything applies. */
+  | {phase: 'confirming'; readBack: string[]}
+  /** Not understood. The session returns to listening by itself. */
+  | {phase: 'error'}
+  | {phase: 'refusal'; text: string; reason: string}
+  | {phase: 'done'};
+
+/** Where the overlay was opened from, as a hint to the agent. */
+export type VoiceIntent = 'home' | 'rules' | 'knows';
+
+/**
+ * One spoken exchange with the agent. The app only renders states and
+ * sends the user's taps; capture, recognition and speech live behind this.
+ */
+export interface VoiceSession {
+  subscribe(listener: (state: VoiceState) => void): () => void;
+  /** "Tap to stop": the user has finished speaking. */
+  stopListening(): void;
+  /** Answer a read-back: "Yes, do it" or "No, change it". */
+  confirm(yes: boolean): void;
+  /** Start listening again after a refusal. */
+  retry(): void;
+  /** Stop the agent speaking, or abandon the session. No side effects. */
+  close(): void;
+}
 
 /** Every handled call ends in exactly one of these (SCR-5). */
 export type Outcome =
@@ -229,4 +291,14 @@ export interface ApiClient {
   answerSuggestion(id: string, accept: boolean): Promise<RuleReceipt | null>;
   /** Nothing is saved by silence: only an explicit yes saves (TSK-2). */
   answerReminder(id: string, save: boolean): Promise<void>;
+
+  /** Do Not Disturb. `until` is required and at most 12 hours away. */
+  startQuiet(until: string): Promise<void>;
+  endQuiet(): Promise<void>;
+
+  /** A put-through ringing now, if any. */
+  getIncoming(): Promise<PutThrough | null>;
+  answerIncoming(id: string, choice: 'answer' | 'message'): Promise<void>;
+
+  openVoiceSession(intent: VoiceIntent): VoiceSession;
 }

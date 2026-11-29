@@ -7,6 +7,7 @@ import {Text} from './Text';
 
 type Props = {
   onPress: () => void;
+  onLongPress?: () => void;
   /** No microphone permission: tapping asks for it instead. */
   disabled?: boolean;
 };
@@ -15,7 +16,7 @@ type Props = {
  * The hero (DESIGN_SPEC "MicButton specification"): idle and disabled states.
  * Listening, thinking and speaking belong to the voice overlay (P-19).
  */
-export function MicButton({onPress, disabled}: Props) {
+export function MicButton({onPress, onLongPress, disabled}: Props) {
   const {colors, metrics} = useTheme();
   const size = metrics.micSize;
   const label = disabled ? strings.home.micDisabled : strings.home.holdToTalk;
@@ -26,6 +27,7 @@ export function MicButton({onPress, disabled}: Props) {
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onPress}
+        onLongPress={onLongPress}
         style={({pressed}) => [
           styles.circle,
           {

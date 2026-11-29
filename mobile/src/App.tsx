@@ -5,18 +5,27 @@ import {
 } from '@react-navigation/native';
 import {StatusBar} from 'expo-status-bar';
 import {useFonts} from 'expo-font';
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useMemo, useState} from 'react';
+import {Pressable} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {ApiProvider} from './api/ApiProvider';
 import {AudioProvider} from './components/AudioProvider';
+import {Sheet} from './components/Sheet';
+import {Text} from './components/Text';
 import {UndoProvider} from './components/UndoBar';
+import {VoiceProvider} from './components/VoiceProvider';
+import {IncomingHost} from './screens/live/IncomingHost';
 import {fontAssets} from './theme/fonts';
 import {Scenario, createMockClient, scenarios} from './api/mock';
 import {ApiClient} from './api/types';
 import {RootTabs} from './navigation/RootTabs';
 import {ThemeProvider, useTheme} from './theme/ThemeProvider';
 
-function Shell({onHomeLongPress}: {onHomeLongPress?: () => void}) {
+type DevMenu = {scenario: Scenario; pick: (s: Scenario) => void};
+
+function Shell({dev}: {dev?: DevMenu}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const onHomeLongPress = dev ? () => setMenuOpen(true) : undefined;
   const {colors, scheme} = useTheme();
   const navTheme = useMemo(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -36,8 +45,38 @@ function Shell({onHomeLongPress}: {onHomeLongPress?: () => void}) {
     <NavigationContainer theme={navTheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <UndoProvider bottomOffset={56}>
-        <RootTabs onHomeLongPress={onHomeLongPress} />
+        <VoiceProvider>
+          <RootTabs onHomeLongPress={onHomeLongPress} />
+          <IncomingHost />
+        </VoiceProvider>
       </UndoProvider>
+      {dev ? (
+        <Sheet
+          visible={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          testID="dev-menu">
+          <Text variant="label" color="inkMuted">
+            Demo state (development only)
+          </Text>
+          {scenarios.map(s => (
+            <Pressable
+              key={s}
+              testID={`dev-${s}`}
+              accessibilityRole="button"
+              onPress={() => {
+                setMenuOpen(false);
+                dev.pick(s);
+              }}
+              style={{minHeight: 44, justifyContent: 'center'}}>
+              <Text
+                variant="bodyLarge"
+                color={s === dev.scenario ? 'accent' : 'ink'}>
+                {s}
+              </Text>
+            </Pressable>
+          ))}
+        </Sheet>
+      ) : null}
     </NavigationContainer>
   );
 }
@@ -51,16 +90,10 @@ export default function App({client}: Props) {
   const [fontsReady] = useFonts(fontAssets);
   const [scenario, setScenario] = useState<Scenario>('healthy');
 
-  // Development only: long-press the Home tab to step through the Home
-  // states (healthy, first run, broken forwarding, ...) on mock data.
-  const nextScenario = useCallback(
-    () =>
-      setScenario(
-        s => scenarios[(scenarios.indexOf(s) + 1) % scenarios.length],
-      ),
-    [],
-  );
-  const onHomeLongPress = __DEV__ && !client ? nextScenario : undefined;
+  // Development only: long-press the Home tab to pick a demo state
+  // (healthy, first run, broken forwarding, ...) served by the mock client.
+  const dev: DevMenu | undefined =
+    __DEV__ && !client ? {scenario, pick: setScenario} : undefined;
 
   const api = useMemo(
     () => client ?? createMockClient(scenario),
@@ -76,7 +109,7 @@ export default function App({client}: Props) {
       <ThemeProvider>
         <ApiProvider client={api}>
           <AudioProvider>
-            <Shell onHomeLongPress={onHomeLongPress} />
+            <Shell dev={dev} />
           </AudioProvider>
         </ApiProvider>
       </ThemeProvider>

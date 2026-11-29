@@ -18,6 +18,8 @@ function actions(): HomeActions {
     onRepairForwarding: jest.fn(),
     onRenew: jest.fn(),
     onDemoCall: jest.fn(),
+    onFamilyDetails: jest.fn(),
+    onHelpFamily: jest.fn(),
   };
 }
 

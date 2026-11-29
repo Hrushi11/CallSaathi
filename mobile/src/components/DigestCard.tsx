@@ -4,6 +4,7 @@ import {Digest} from '../api/types';
 import {formatDuration} from '../lib/format';
 import {strings} from '../strings';
 import {useTheme} from '../theme/ThemeProvider';
+import {Chip} from './Chip';
 import {Icon} from './Icon';
 import {Text} from './Text';
 
@@ -21,6 +22,15 @@ type Props = {
 export function DigestCard({digest, onPlay, chip}: Props) {
   const {colors, metrics, scheme} = useTheme();
   const duration = formatDuration(digest.durationSec);
+  const badge =
+    digest.badge === 'quiet'
+      ? strings.quiet.whileQuiet
+      : digest.badge === 'held'
+        ? strings.quiet.held
+        : digest.badge === 'on_demand'
+          ? strings.quiet.onDemand
+          : undefined;
+  const chips = [badge, chip].filter((c): c is string => !!c);
   return (
     <View
       testID={`digest-${digest.id}`}
@@ -41,21 +51,11 @@ export function DigestCard({digest, onPlay, chip}: Props) {
           {line}
         </Text>
       ))}
-      {chip ? (
-        <View
-          style={[
-            styles.chip,
-            {
-              backgroundColor: colors.surfaceSunken,
-              borderColor: colors.hairline,
-              borderWidth: scheme === 'dark' ? 1 : 0,
-            },
-          ]}>
-          <Text variant="caption" color="inkMuted" tabular>
-            {chip}
-          </Text>
+      {chips.map(label => (
+        <View key={label} style={styles.chip}>
+          <Chip label={label} />
         </View>
-      ) : null}
+      ))}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${strings.home.play}, ${duration}`}
@@ -83,13 +83,7 @@ export function DigestCard({digest, onPlay, chip}: Props) {
 
 const styles = StyleSheet.create({
   card: {borderWidth: 1},
-  chip: {
-    alignSelf: 'flex-start',
-    marginTop: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
+  chip: {marginTop: 8},
   player: {
     marginTop: 12,
     flexDirection: 'row',

@@ -20,8 +20,9 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 | UI-1 | App scaffold, theme, tab shell, Home | **Built** |
 | UI-2 | Calls: list, detail, correction sheet, undo bar | **Built** |
 | UI-3 | Rules, You hub, People, Blocked, What Saathi knows, suggestion cards | **Built** |
-| UI-4 | Voice overlay, guardian Home card, Do Not Disturb, put-through screen | Next |
-| UI-5 to UI-10 | Remaining screens | Planned |
+| UI-4 | Voice overlay, guardian Home card, Do Not Disturb, put-through screen | **Built** |
+| UI-5 | Onboarding | Next |
+| UI-6 to UI-10 | Remaining screens | Planned |
 | B-0 to B-6 | Backend | Planned |
 
 ## Part A · React Native UI
@@ -53,8 +54,11 @@ These need native code, a backend or a later part, and are wired in the part nam
 | --- | --- |
 | Real recordings. The mock plays one short sample tone for every call | B-6 |
 | Digest audio on Home | B-6 |
-| "Reply" and "Remind me" on a call | UI-4 (voice), UI-6 (reminders) |
-| "Tell me" on empty Rules, "Ask me what I know" | UI-4 (voice overlay) |
+| "Reply" and "Remind me" on a call | UI-6 (reminders), AI part |
+| The voice overlay plays a scripted exchange: no microphone, recognition or speech | AI part (B-4 interfaces) |
+| The put-through screen is raised by mock data, and Answer and Message only dismiss it | Native incoming-call handling, after B-7 |
+| Do Not Disturb's persistent notification | UI-10 |
+| Guardian card: "See what I can see" and "Help … fix it" | UI-7 |
 | "Grant" on a rule that needs a permission; "change" contact scope | Kotlin modules, UI-5 |
 | "Change" the time on a suggested reminder | UI-6 |
 | Seven You destinations (Tasks, Reminders, Family, and the settings) open a "not built yet" screen | UI-6, UI-7, UI-9 |
@@ -73,6 +77,9 @@ Review these in `mobile/src/strings.ts`; each is marked there with a "Not in the
 - People: the three confirmations after a long-press action.
 - What Saathi knows: the empty line and "Deleted".
 - Suggested reminder: "Reminder saved".
+- Voice overlay: a "Close" button and "Say it again" after a refusal.
+- Do Not Disturb: the durations behind "Choose" (3, 4, 6, 8, 12 hours), and "End now" in a sheet opened from the quiet state line.
+- Guardian card: "Help Amma fix it" uses the parent's name where DESIGN_SPEC says "Help her fix it", so the app does not assume a pronoun.
 
 ## Part B · Backend
 
@@ -95,6 +102,7 @@ A real spoken conversation needs Hrushikesh's implementations behind the B-4 int
 
 | # | Decision | Needed by |
 | --- | --- | --- |
-| 1 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
+| 1 | Where does Do Not Disturb start inside the app? DND-1 asks for "one tap in the app", but no screen in DESIGN_SPEC shows the control; the start sheet looks designed to open from the quick-settings tile. For now a long-press on the microphone opens it | UI-10 |
+| 2 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |
 
 Settled on 29 Nov: `react-native-svg` for icons, `expo-audio` for playback, Inter and Noto Sans bundled, text beats render, and "This was wrong" stays in the call detail's three-dot menu rather than on every card.

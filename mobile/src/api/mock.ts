@@ -8,12 +8,14 @@ import {
   demoRules,
   demoSuggestions,
 } from './mockRules';
+import {VoiceScript, createScriptedSession} from './mockVoice';
 import {
   ApiClient,
   CallDetail,
   Digest,
   HomeData,
   Outcome,
+  PutThrough,
   Rule,
   RuleReceipt,
   RuleSection,
@@ -21,7 +23,8 @@ import {
 
 /**
  * One fixture per state in DESIGN_SPEC P-14 to P-17 (Home) and P-20, P-21
- * (Calls: `manyCalls` shows search, `quietToday` has history but nothing today).
+ * (Calls: `manyCalls` shows search, `quietToday` has history but nothing today),
+ * P-18 (guardian), P-32 (quiet) and P-34 (put-through).
  */
 export const scenarios = [
   'healthy',
@@ -33,6 +36,12 @@ export const scenarios = [
   'loadError',
   'manyCalls',
   'quietToday',
+  'guardian',
+  'guardianBroken',
+  'quiet',
+  'putThroughUrgent',
+  'putThroughOrdinary',
+  'putThroughConnect',
 ] as const;
 export type Scenario = (typeof scenarios)[number];
 
@@ -72,11 +81,72 @@ function digests(): Digest[] {
   ];
 }
 
-function homeFor(scenario: Scenario): HomeData {
+type HomeCore = Omit<HomeData, 'priorityNames'>;
+
+function daysAgoAt(days: number, hour: number, minute: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  d.setHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+
+function incomingFor(scenario: Scenario): PutThrough | null {
+  switch (scenario) {
+    case 'putThroughUrgent':
+      return {
+        id: 'pt1',
+        name: 'Vikram',
+        relationship: 'your cousin',
+        reason: 'Says it’s urgent — your uncle is in hospital',
+        urgent: true,
+      };
+    case 'putThroughOrdinary':
+      return {
+        id: 'pt2',
+        name: 'Courier',
+        reason: 'Delivery at your gate, needs a signature',
+      };
+    case 'putThroughConnect':
+      return {id: 'pt3', name: 'Priya Sharma', holding: true};
+    default:
+      return null;
+  }
+}
+
+function homeFor(scenario: Scenario): HomeCore {
   switch (scenario) {
     case 'healthy':
     case 'manyCalls':
+    case 'quiet':
+    case 'putThroughUrgent':
+    case 'putThroughOrdinary':
+    case 'putThroughConnect':
       return {status: {kind: 'answering'}, offline: false, digests: digests()};
+    case 'guardian':
+      return {
+        status: {kind: 'answering'},
+        offline: false,
+        digests: digests(),
+        family: {
+          name: 'Amma',
+          number: '+919876500011',
+          status: {kind: 'protected'},
+          screenedThisWeek: 14,
+          scamsStopped: {count: 1, lastAt: daysAgoAt(2, 14, 30)},
+        },
+      };
+    case 'guardianBroken':
+      return {
+        status: {kind: 'answering'},
+        offline: false,
+        digests: digests(),
+        family: {
+          name: 'Amma',
+          number: '+919876500011',
+          status: {kind: 'not_answering', since: daysAgoAt(2, 9, 0)},
+          screenedThisWeek: 6,
+        },
+      };
     case 'firstRun':
     case 'quietToday':
       return {status: {kind: 'answering'}, offline: false, digests: []};
@@ -178,6 +248,15 @@ export function createMockClient(
   const removedFacts = new Map<string, (typeof facts)[number]>();
   let suggestions = empty ? [] : demoSuggestions();
   let reminders = demoReminders();
+  let quietUntil: string | null = null;
+  let quietEnded = false;
+  if (scenario === 'quiet') {
+    const until = new Date();
+    until.setHours(until.getHours() + 2, 0, 0, 0);
+    quietUntil = until.toISOString();
+  }
+  let incoming = incomingFor(scenario);
+  let voiceTurn = 0;
   let nextRule = 1;
   const wait = async () => {
     if (delayMs > 0) {
@@ -215,8 +294,26 @@ export function createMockClient(
     async getHome() {
       await wait();
       const home = homeFor(scenario);
+      const quietDigest: Digest[] = quietEnded
+        ? [
+            {
+              id: 'dq',
+              at: new Date().toISOString(),
+              lines: [
+                'One call while you were quiet.',
+                'A sales call declined.',
+              ],
+              durationSec: 9,
+              played: false,
+              badge: 'quiet',
+            },
+          ]
+        : [];
+      home.digests = [...quietDigest, ...home.digests].slice(0, 3);
       return {
         ...home,
+        priorityNames: people.priority.map(p => p.name.split(' ')[0]),
+        quiet: quietUntil ? {until: quietUntil} : undefined,
         suggestedReminders:
           scenario === 'healthy' && home.digests.length > 0 ? reminders : [],
         digests: home.digests.map(d =>
@@ -364,6 +461,108 @@ export function createMockClient(
     },
     async answerReminder(id) {
       reminders = reminders.filter(r => r.id !== id);
+    },
+
+    async startQuiet(until) {
+      const max = Date.now() + 12 * 60 * 60 * 1000;
+      if (new Date(until).getTime() > max + 60000) {
+        throw new Error('mock: quiet sessions last 12 hours at most');
+      }
+      quietUntil = until;
+      quietEnded = false;
+    },
+    async endQuiet() {
+      if (quietUntil) {
+        quietUntil = null;
+        quietEnded = true;
+      }
+    },
+
+    async getIncoming() {
+      return incoming;
+    },
+    async answerIncoming() {
+      incoming = null;
+    },
+
+    openVoiceSession(intent) {
+      const until = new Date();
+      until.setHours(until.getHours() + 2, 0, 0, 0);
+      const addPriority: VoiceScript = {
+        kind: 'action',
+        utterance: 'Always put Dr Mehta through',
+        readBack: ['Dr Mehta will always ring your phone.'],
+        apply: () => {
+          const receipt = addRule('who', 'Dr Mehta always rings');
+          rules = rules.map(r =>
+            r.id === receipt.ruleId ? {...r, source: 'said'} : r,
+          );
+        },
+        done: 'Done. Dr Mehta will always ring your phone.',
+      };
+      const threeRules: VoiceScript = {
+        kind: 'action',
+        utterance:
+          'I’m at work 9 to 5. Always put Amma through. No loan or credit card calls',
+        readBack: [
+          'You’re at work 9 am to 5 pm on weekdays',
+          'Amma always rings your phone',
+          'I’ll decline loan and credit card calls',
+        ],
+        apply: () => {
+          if (rules.length === 0) {
+            rules = demoRules()
+              .filter(r => ['ru1', 'ru2', 'ru4'].includes(r.id))
+              .map(r => ({...r, sourceAt: new Date().toISOString()}));
+          }
+        },
+        done: 'Done. I’ve set those three rules.',
+      };
+      const whatDoYouKnow: VoiceScript = {
+        kind: 'question',
+        utterance: 'What do you know about me?',
+        answer:
+          'You’re at work 9 to 5 on weekdays. You’re at the gym 6 to 7 in the morning. You’re looking for a home loan this month.',
+      };
+      const home: VoiceScript[] = [
+        addPriority,
+        {
+          kind: 'action',
+          utterance: 'Don’t disturb me for two hours',
+          readBack: [
+            `Quiet for two hours. ${
+              people.priority.length > 0
+                ? `${people.priority[0].name.split(' ')[0]} and ${people.priority.length} others`
+                : 'Anyone who says it’s urgent'
+            } can still reach you.`,
+          ],
+          apply: () => {
+            quietUntil = until.toISOString();
+            quietEnded = false;
+          },
+          done: 'Done. I’ll keep it quiet.',
+        },
+        {
+          kind: 'question',
+          utterance: 'What did I miss?',
+          answer:
+            'Three calls. Rahul wants to meet at 7 pm. Two sales calls declined.',
+        },
+        {
+          kind: 'refusal',
+          utterance: 'Tell Sneha the door code is 4 4 7 1',
+          text: 'I won’t store a code or password in a message.',
+          reason: 'Anyone who calls could hear it.',
+        },
+        {kind: 'unclear', then: addPriority},
+      ];
+      const script =
+        intent === 'knows'
+          ? whatDoYouKnow
+          : intent === 'rules'
+            ? threeRules
+            : home[voiceTurn++ % home.length];
+      return createScriptedSession(script, delayMs === 0 ? 0 : 160);
     },
   };
 }

@@ -6,6 +6,7 @@ import React from 'react';
 import {View} from 'react-native';
 import {ScreenHeader} from '../components/ScreenHeader';
 import {Text} from '../components/Text';
+import {useVoice} from '../components/VoiceProvider';
 import {useFocusToken} from '../lib/useFocusToken';
 import {BlockedScreen} from '../screens/you/BlockedScreen';
 import {KnowsScreen} from '../screens/you/KnowsScreen';
@@ -63,7 +64,13 @@ function BlockedRoute({navigation}: P<'Blocked'>) {
 }
 
 function KnowsRoute({navigation}: P<'Knows'>) {
-  return <KnowsScreen onBack={() => navigation.goBack()} />;
+  const voice = useVoice();
+  return (
+    <KnowsScreen
+      onBack={() => navigation.goBack()}
+      onAsk={() => voice.talk('knows')}
+    />
+  );
 }
 
 function LaterRoute({navigation, route}: P<'Later'>) {

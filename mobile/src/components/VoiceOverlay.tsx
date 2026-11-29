@@ -1,0 +1,427 @@
+import React, {useEffect, useState} from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Modal,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {VoiceSession, VoiceState} from '../api/types';
+import {strings} from '../strings';
+import {useTheme} from '../theme/ThemeProvider';
+import {motion} from '../theme/tokens';
+import {Button} from './Button';
+import {Icon} from './Icon';
+import {Text} from './Text';
+
+const BARS = 24;
+
+/** True when the system asks for reduced motion. */
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(v => {
+      if (live) {
+        setReduced(v);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return reduced;
+}
+
+/** 24 bars. Moves while active unless motion is reduced; decoration only. */
+function Waveform({active, color}: {active: boolean; color: string}) {
+  const reduced = useReducedMotion();
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!active || reduced) {
+      return;
+    }
+    const id = setInterval(() => setTick(t => t + 1), 140);
+    return () => clearInterval(id);
+  }, [active, reduced]);
+  return (
+    <View
+      style={styles.wave}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants">
+      {Array.from({length: BARS}, (_, i) => {
+        const h = 0.3 + (((i * 37 + tick * 53) % 17) / 17) * 0.7;
+        return (
+          <View
+            key={i}
+            style={{
+              width: 2,
+              height: 36 * (active ? h : 0.35),
+              borderRadius: 1,
+              backgroundColor: color,
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+function Dots({color}: {color: string}) {
+  const reduced = useReducedMotion();
+  const [on, setOn] = useState(0);
+  useEffect(() => {
+    if (reduced) {
+      return;
+    }
+    const id = setInterval(() => setOn(n => (n + 1) % 3), 400);
+    return () => clearInterval(id);
+  }, [reduced]);
+  return (
+    <View style={styles.dots}>
+      {[0, 1, 2].map(i => (
+        <View
+          key={i}
+          style={[
+            styles.dot,
+            {backgroundColor: color, opacity: i === on ? 1 : 0.4},
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** The mic at the centre of the overlay, in its listening, thinking or speaking form. */
+function Orb({
+  mode,
+  onPress,
+  label,
+}: {
+  mode: 'listening' | 'thinking' | 'speaking';
+  onPress?: () => void;
+  label: string;
+}) {
+  const {colors} = useTheme();
+  const reduced = useReducedMotion();
+  const [pulse] = useState(() => new Animated.Value(1));
+  const listening = mode === 'listening';
+
+  useEffect(() => {
+    if (!listening || reduced) {
+      pulse.setValue(1);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 0.96,
+          duration: motion.micPulse / 2,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: motion.micPulse / 2,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [listening, reduced, pulse]);
+
+  const size = listening ? 112 : 96;
+  return (
+    <Animated.View
+      style={[
+        styles.halo,
+        {
+          backgroundColor: listening ? colors.accentWash : 'transparent',
+          transform: [{scale: pulse}],
+        },
+      ]}>
+      <Pressable
+        testID="voice-orb"
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={!onPress}
+        onPress={onPress}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.accent,
+        }}>
+        {mode === 'thinking' ? (
+          <Dots color={colors.accentInk} />
+        ) : (
+          <Waveform active color={colors.accentInk} />
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+type Props = {
+  /** The overlay is shown while a session is set. */
+  session: VoiceSession | null;
+  onClose: () => void;
+};
+
+/**
+ * The screen while the user and the agent talk (P-19). The read-back is a
+ * visual object as well as audio, so a misheard confirmation can be read.
+ */
+export function VoiceOverlay({session, onClose}: Props) {
+  const {colors, metrics} = useTheme();
+  const insets = useSafeAreaInsets();
+  const [state, setState] = useState<VoiceState>({
+    phase: 'listening',
+    transcript: '',
+  });
+
+  useEffect(() => {
+    if (!session) {
+      return;
+    }
+    return session.subscribe(next => {
+      if (next.phase === 'done') {
+        onClose();
+      } else {
+        setState(next);
+      }
+    });
+  }, [session, onClose]);
+
+  if (!session) {
+    return null;
+  }
+
+  let top: React.ReactNode = null;
+  let middle: React.ReactNode = null;
+  let bottom: React.ReactNode = null;
+
+  switch (state.phase) {
+    case 'listening':
+    case 'thinking': {
+      const listening = state.phase === 'listening';
+      top = (
+        <Text
+          testID="voice-transcript"
+          variant="headline"
+          color={listening ? 'inkMuted' : 'ink'}
+          align="center"
+          numberOfLines={4}>
+          {state.transcript}
+        </Text>
+      );
+      middle = (
+        <Orb
+          mode={state.phase}
+          label={strings.voice.tapToStop}
+          onPress={listening ? () => session.stopListening() : undefined}
+        />
+      );
+      bottom = listening ? (
+        <Text variant="label" color="inkMuted" align="center">
+          {strings.voice.tapToStop}
+        </Text>
+      ) : null;
+      break;
+    }
+    case 'speaking':
+      top = (
+        <Text
+          variant="bodyLarge"
+          align="center"
+          accessibilityLiveRegion="polite">
+          {state.text}
+        </Text>
+      );
+      middle = <Orb mode="speaking" label={strings.voice.stop} />;
+      bottom = (
+        <Pressable
+          testID="voice-stop"
+          accessibilityRole="button"
+          onPress={onClose}
+          style={[styles.pill, {borderColor: colors.hairline}]}>
+          <Text variant="body" weight="500">
+            {strings.voice.stop}
+          </Text>
+        </Pressable>
+      );
+      break;
+    case 'confirming':
+      top =
+        state.readBack.length === 1 ? (
+          <Text
+            variant="headline"
+            align="center"
+            accessibilityLiveRegion="polite">
+            {state.readBack[0]}
+          </Text>
+        ) : (
+          <View style={styles.stretch}>
+            <Text variant="label" color="inkMuted" align="center">
+              {strings.voice.iHeard}
+            </Text>
+            {state.readBack.map((line, i) => (
+              <View
+                key={line}
+                style={[
+                  styles.heard,
+                  {
+                    padding: metrics.cardPadding,
+                    borderRadius: metrics.radiusCard,
+                    borderColor: colors.hairline,
+                    backgroundColor: colors.surface,
+                  },
+                ]}>
+                <Text variant="label" color="accent" tabular style={styles.num}>
+                  {String(i + 1)}
+                </Text>
+                <Text variant="bodyLarge" style={styles.flex}>
+                  {line}
+                </Text>
+              </View>
+            ))}
+          </View>
+        );
+      bottom = (
+        <View style={styles.stretch}>
+          <Button
+            testID="voice-yes"
+            label={strings.voice.yes}
+            onPress={() => session.confirm(true)}
+          />
+          <View style={styles.gap} />
+          <Button
+            testID="voice-no"
+            kind="outline"
+            label={strings.voice.no}
+            onPress={() => session.confirm(false)}
+          />
+        </View>
+      );
+      break;
+    case 'error':
+      top = (
+        <Text
+          variant="bodyLarge"
+          color="inkMuted"
+          align="center"
+          accessibilityLiveRegion="polite">
+          {strings.voice.error}
+        </Text>
+      );
+      middle = <Orb mode="listening" label={strings.voice.tapToStop} />;
+      break;
+    case 'refusal':
+      top = (
+        <View
+          testID="voice-refusal"
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.stretch,
+            {
+              padding: metrics.cardPadding,
+              borderRadius: metrics.radiusCard,
+              backgroundColor: colors.attentionWash,
+            },
+          ]}>
+          <Text variant="body">{state.text}</Text>
+          <Text variant="caption" color="inkMuted" style={styles.reason}>
+            {state.reason}
+          </Text>
+        </View>
+      );
+      bottom = (
+        <Button
+          kind="text"
+          label={strings.voice.tryAgain}
+          onPress={() => session.retry()}
+        />
+      );
+      break;
+  }
+
+  return (
+    <Modal
+      visible
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}>
+      <View
+        testID="voice-overlay"
+        style={[
+          styles.root,
+          {
+            backgroundColor: colors.paper,
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom + 20,
+            paddingHorizontal: metrics.screenPadding,
+          },
+        ]}>
+        <Pressable
+          testID="voice-close"
+          accessibilityRole="button"
+          accessibilityLabel={strings.voice.close}
+          onPress={onClose}
+          style={styles.close}>
+          <Icon name="x" color="inkMuted" />
+        </Pressable>
+        <View style={styles.top}>{top}</View>
+        <View style={styles.middle}>{middle}</View>
+        <View style={styles.bottom}>{bottom}</View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {flex: 1},
+  flex: {flex: 1},
+  stretch: {alignSelf: 'stretch'},
+  close: {
+    width: 48,
+    height: 48,
+    marginLeft: -12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  top: {flex: 1, alignItems: 'center', justifyContent: 'center'},
+  middle: {height: 176, alignItems: 'center', justifyContent: 'center'},
+  bottom: {minHeight: 136, alignItems: 'center', justifyContent: 'flex-start'},
+  halo: {
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wave: {
+    width: 72,
+    height: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dots: {flexDirection: 'row'},
+  dot: {width: 8, height: 8, borderRadius: 4, marginHorizontal: 4},
+  pill: {
+    height: 48,
+    paddingHorizontal: 28,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heard: {flexDirection: 'row', marginTop: 8, borderWidth: 1},
+  num: {width: 20, marginTop: 4},
+  gap: {height: 8},
+  reason: {marginTop: 6},
+});

@@ -5,7 +5,7 @@ import {HomeData} from '../../api/types';
 export type HomeState =
   {phase: 'loading'} | {phase: 'error'} | {phase: 'ready'; data: HomeData};
 
-export function useHome() {
+export function useHome(refreshToken = 0) {
   const api = useApi();
   const [state, setState] = useState<HomeState>({phase: 'loading'});
 
@@ -28,12 +28,15 @@ export function useHome() {
     return () => {
       cancelled = true;
     };
-  }, [api, attempt]);
+  }, [api, attempt, refreshToken]);
 
   const reload = useCallback(() => {
     setState({phase: 'loading'});
     setAttempt(n => n + 1);
   }, []);
+
+  /** Re-read without showing the skeleton, e.g. after quiet mode changes. */
+  const refresh = useCallback(() => setAttempt(n => n + 1), []);
 
   const play = useCallback(
     (id: string) => {
@@ -76,5 +79,5 @@ export function useHome() {
     [api],
   );
 
-  return {state, reload, play, answerReminder};
+  return {state, reload, refresh, play, answerReminder};
 }

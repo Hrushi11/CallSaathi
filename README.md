@@ -15,7 +15,7 @@ This repository is a single-user prototype. Start with these documents:
 
 ## What is built
 
-- **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, and the You tab with People, Blocked numbers and What Saathi knows. It runs on mock data; the other You destinations are placeholders.
+- **Mobile app** (`mobile/`): design tokens in light and dark, the four-tab shell, Home in all its states, Calls (list, call detail, correction sheet), Rules, the You tab with People, Blocked numbers and What Saathi knows, the voice overlay, Do Not Disturb, the guardian card and the put-through screen. It runs on mock data; the other You destinations are placeholders.
 - **Backend:** not started.
 
 ## Mobile app
@@ -35,7 +35,9 @@ To run it on a phone:
 3. Run `make mobile-start`, then scan the QR code: with the Camera app on iPhone, or from inside Expo Go on Android.
 4. If the phone cannot reach the computer, run `cd mobile && npx expo start --tunnel` instead.
 
-In a development build, **long-press the Home tab** to step through the demo states: healthy, first run, broken forwarding, payment lapse, offline, outage, load error, many calls (shows search), quiet today. The state applies to every tab.
+In a development build, **long-press the Home tab** to pick a demo state from a list: healthy, first run, broken forwarding, payment lapse, offline, outage, load error, many calls, quiet today, guardian, quiet, and three put-through variants. The state applies to every tab.
+
+The microphone opens the voice overlay, which plays a scripted exchange (there is no speech recognition yet); each tap on Home plays the next script. Long-press the microphone to open the Do Not Disturb sheet.
 
 Expo Go cannot run the app's own native Android code (call screening, forwarding, notification channels). Those parts will need an Expo development build on an Android device; see ADR-009.
 

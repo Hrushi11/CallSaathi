@@ -11,12 +11,12 @@ import {motion} from '../theme/tokens';
 import {Icon} from './Icon';
 import {Text} from './Text';
 
-export type StateLineKind = 'ok' | 'attention' | 'checking';
+export type StateLineKind = 'ok' | 'attention' | 'checking' | 'quiet';
 
 type Props = {
   kind: StateLineKind;
   text: string;
-  /** Attention only. When set, the whole bar is tappable and shows a chevron. */
+  /** Attention and quiet. When set, the whole bar is tappable with a chevron. */
   onPress?: () => void;
 };
 
@@ -62,6 +62,7 @@ export function StateLine({kind, text, onPress}: Props) {
   }, [kind, pulse]);
 
   const attention = kind === 'attention';
+  const quiet = kind === 'quiet';
   const content = (
     <View
       style={[
@@ -69,11 +70,17 @@ export function StateLine({kind, text, onPress}: Props) {
         {
           minHeight: metrics.stateLineHeight,
           paddingHorizontal: metrics.screenPadding,
-          backgroundColor: attention ? colors.attentionWash : colors.paper,
+          backgroundColor: attention
+            ? colors.attentionWash
+            : quiet
+              ? colors.accentWash
+              : colors.paper,
         },
       ]}>
       {attention ? (
         <Icon name="alert" size={20} color="attention" />
+      ) : quiet ? (
+        <Icon name="bell-off" size={20} color="accent" />
       ) : (
         <Animated.View style={[styles.dotBox, {opacity: pulse}]}>
           <Icon name="dot" size={8} color="ok" />
@@ -82,11 +89,13 @@ export function StateLine({kind, text, onPress}: Props) {
       <Text variant="bodyLarge" style={styles.text}>
         {text}
       </Text>
-      {attention && onPress ? <Icon name="chevron" size={20} /> : null}
+      {(attention || quiet) && onPress ? (
+        <Icon name="chevron" size={20} />
+      ) : null}
     </View>
   );
 
-  if (attention && onPress) {
+  if ((attention || quiet) && onPress) {
     return (
       <Pressable
         testID="state-line"
