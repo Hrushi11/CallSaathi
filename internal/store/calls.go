@@ -34,6 +34,10 @@ type Call struct {
 	// ScamClaimed and ScamAskedFor are set when the call was flagged.
 	ScamClaimed  string
 	ScamAskedFor string
+	// ConnectState is "ringing", "answered" or "missed" for a call the
+	// agent put through, and empty otherwise.
+	ConnectState string
+	ConnectAt    time.Time
 }
 
 // Turn is one thing said in a call.
@@ -138,7 +142,7 @@ type CallEnd struct {
 func (s *Store) FinishCall(ctx context.Context, callID string, end CallEnd) error {
 	return affected(s.db.ExecContext(ctx,
 		`UPDATE call SET duration = ?, language = ?, category = ?, outcome = ?, deciding_rule = ?,
-		        scam_tier = ?, degraded = ?, recording = ?, gist = ?,
+		        scam_tier = ?, degraded = ?, recording = COALESCE(?, recording), gist = ?,
 		        scam_claimed = ?, scam_asked_for = ? WHERE id = ?`,
 		int(end.Duration.Seconds()), nullable(end.Language), nullable(string(end.Category)),
 		string(end.Outcome), end.DecidingRule, nullable(string(end.ScamTier)), end.Degraded,
@@ -160,18 +164,19 @@ const callColumns = `c.id, COALESCE(c.caller_msisdn, ''), COALESCE(c.contact_id,
 	c.started_at, c.duration, c.mode, COALESCE(c.language, ''), COALESCE(c.category, ''),
 	COALESCE(c.outcome, ''), COALESCE(c.deciding_rule, ''), COALESCE(c.scam_tier, ''),
 	c.degraded, COALESCE(c.recording, ''), COALESCE(c.gist, ''),
-	COALESCE(c.scam_claimed, ''), COALESCE(c.scam_asked_for, '')`
+	COALESCE(c.scam_claimed, ''), COALESCE(c.scam_asked_for, ''),
+	COALESCE(c.connect_state, ''), COALESCE(c.connect_at, '')`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanCall(row scanner) (Call, error) {
 	var c Call
-	var started, mode, category, outcome, tier string
+	var started, mode, category, outcome, tier, connectAt string
 	var seconds int
 	err := row.Scan(&c.ID, &c.CallerNumber, &c.ContactID, &c.ContactName, &started, &seconds, &mode,
 		&c.Language, &category, &outcome, &c.DecidingRule, &tier, &c.Degraded, &c.Recording, &c.Gist,
-		&c.ScamClaimed, &c.ScamAskedFor)
-	c.StartedAt = parse(started)
+		&c.ScamClaimed, &c.ScamAskedFor, &c.ConnectState, &connectAt)
+	c.StartedAt, c.ConnectAt = parse(started), parse(connectAt)
 	c.Duration = time.Duration(seconds) * time.Second
 	c.Mode, c.Category, c.Outcome, c.ScamTier = policy.Mode(mode), policy.Category(category), policy.Outcome(outcome), policy.ScamTier(tier)
 	return c, err
@@ -279,4 +284,68 @@ func (s *Store) LatestCallStart(ctx context.Context) (time.Time, bool, error) {
 // verdicts and message.
 func (s *Store) DeleteCall(ctx context.Context, callID string) error {
 	return affected(s.db.ExecContext(ctx, `DELETE FROM call WHERE id = ?`, callID))
+}
+
+// SetRecording records the file holding a call's audio, or clears it with "".
+func (s *Store) SetRecording(ctx context.Context, callID, file string) error {
+	return affected(s.db.ExecContext(ctx, `UPDATE call SET recording = ? WHERE id = ?`, nullable(file), callID))
+}
+
+// Recordings lists every recording file kept, for deleting them all.
+func (s *Store) Recordings(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT recording FROM call WHERE recording IS NOT NULL`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var f string
+		if err := rows.Scan(&f); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+// ClearRecordings forgets every recording file.
+func (s *Store) ClearRecordings(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE call SET recording = NULL`)
+	return err
+}
+
+// SetConnect records where a put-through stands: "ringing", "answered" or
+// "missed".
+func (s *Store) SetConnect(ctx context.Context, callID, state string, at time.Time) error {
+	return affected(s.db.ExecContext(ctx,
+		`UPDATE call SET connect_state = ?, connect_at = ? WHERE id = ?`, state, stamp(at), callID))
+}
+
+// RingingCall returns the newest call being put through since the given
+// time. When number is not empty only a call from that number matches.
+func (s *Store) RingingCall(ctx context.Context, number string, since time.Time) (Call, error) {
+	query := `SELECT ` + callColumns + ` FROM call c LEFT JOIN contact p ON p.id = c.contact_id
+		  WHERE c.connect_state = 'ringing' AND c.connect_at >= ?`
+	args := []any{stamp(since)}
+	if number != "" {
+		query += ` AND c.caller_msisdn_hash = ?`
+		args = append(args, s.Hash(number))
+	}
+	c, err := scanCall(s.db.QueryRowContext(ctx, query+` ORDER BY c.connect_at DESC LIMIT 1`, args...))
+	return c, found(err)
+}
+
+// ConnectedSince reports whether a put-through was attempted for this
+// number since the given time, in any call other than `exceptCall`.
+func (s *Store) ConnectedSince(ctx context.Context, number, exceptCall string, since time.Time) (bool, error) {
+	if number == "" {
+		return false, nil
+	}
+	var n int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM call WHERE caller_msisdn_hash = ? AND id <> ?
+		    AND connect_state IS NOT NULL AND connect_at >= ?`,
+		s.Hash(number), exceptCall, stamp(since)).Scan(&n)
+	return n > 0, err
 }

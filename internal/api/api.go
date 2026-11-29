@@ -9,6 +9,7 @@
 package api
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -29,6 +30,12 @@ type API struct {
 	AgentToken string
 	// Now is the clock; tests replace it.
 	Now func() time.Time
+	// RecordingsDir is where the agent leaves each call's audio.
+	RecordingsDir string
+	// PutThrough allows a call to be handed to the user's handset.
+	PutThrough bool
+	// Reseed recreates the demo user after the account is deleted.
+	Reseed func(ctx context.Context) error
 }
 
 // Mount adds every route to the mux.
@@ -46,12 +53,31 @@ func (a *API) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /v1/rules/{id}", app(a.patchRule))
 	mux.HandleFunc("DELETE /v1/rules/{id}", app(a.deleteRule))
 	mux.HandleFunc("GET /v1/forwarding/check", app(a.forwardingCheck))
+	mux.HandleFunc("GET /v1/calls/{id}/recording", app(a.recording))
+	mux.HandleFunc("GET /v1/people", app(a.people))
+	mux.HandleFunc("PATCH /v1/people/{id}", app(a.patchPerson))
+	mux.HandleFunc("POST /v1/people/{id}/block", app(a.blockPerson))
+	mux.HandleFunc("GET /v1/blocked", app(a.blocked))
+	mux.HandleFunc("DELETE /v1/blocked/{id}", app(a.unblockNumber))
+	mux.HandleFunc("PUT /v1/quiet", app(a.startQuiet))
+	mux.HandleFunc("DELETE /v1/quiet", app(a.endQuiet))
+	mux.HandleFunc("GET /v1/incoming", app(a.incoming))
+	mux.HandleFunc("POST /v1/incoming/{id}", app(a.answerIncoming))
+	mux.HandleFunc("GET /v1/settings", app(a.settings))
+	mux.HandleFunc("PATCH /v1/settings", app(a.patchSettings))
+	mux.HandleFunc("GET /v1/setup", app(a.setup))
+	mux.HandleFunc("PUT /v1/setup", app(a.putSetup))
+	mux.HandleFunc("GET /v1/export", app(a.export))
+	mux.HandleFunc("DELETE /v1/recordings", app(a.deleteRecordings))
+	mux.HandleFunc("DELETE /v1/account", app(a.deleteAccount))
 
 	agent := a.requireAgent
 	mux.HandleFunc("POST /internal/calls", agent(a.startCall))
 	mux.HandleFunc("POST /internal/calls/{id}/turns", agent(a.addTurn))
 	mux.HandleFunc("POST /internal/calls/{id}/decide", agent(a.decide))
 	mux.HandleFunc("POST /internal/calls/{id}/finish", agent(a.finishCall))
+	mux.HandleFunc("POST /internal/calls/{id}/recording", agent(a.setRecording))
+	mux.HandleFunc("POST /internal/passthru", agent(a.passthru))
 }
 
 func (a *API) now() time.Time {

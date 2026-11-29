@@ -43,9 +43,10 @@ type decisionJSON struct {
 	Then string `json:"then,omitempty"`
 }
 
-// evaluate runs the rules engine for a call. Putting a call through is
-// not built yet, so a decision to connect becomes an urgent message.
-func (a *API) evaluate(r *http.Request, user store.User, caller policy.Caller, c claim) (policy.Decision, error) {
+// evaluate runs the rules engine for a call. A decision to connect stands
+// only when put-through is switched on and this number has not just been
+// put through: otherwise it becomes a message the user is told about at once.
+func (a *API) evaluate(r *http.Request, user store.User, caller policy.Caller, c claim, call store.Call) (policy.Decision, error) {
 	rules, err := a.Store.PolicyRules(r.Context())
 	if err != nil {
 		return policy.Decision{}, err
@@ -59,7 +60,7 @@ func (a *API) evaluate(r *http.Request, user store.User, caller policy.Caller, c
 	}
 	d := policy.Evaluate(policy.Context{
 		Now:            a.now(),
-		Mode:           user.Mode,
+		Mode:           user.ModeAt(a.now()),
 		Senior:         user.Senior,
 		Caller:         caller,
 		Scam:           scam,
@@ -71,6 +72,20 @@ func (a *API) evaluate(r *http.Request, user store.User, caller policy.Caller, c
 		GuardUp:       true,
 		UserReachable: true,
 	}, rules)
+	if d.Action != policy.AttemptPutThrough && d.Then != policy.AttemptPutThrough {
+		return d, nil
+	}
+	allowed := a.PutThrough
+	if allowed {
+		tried, err := a.Store.ConnectedSince(r.Context(), call.CallerNumber, call.ID, a.now().Add(-connectCooldown))
+		if err != nil {
+			return policy.Decision{}, err
+		}
+		allowed = !tried
+	}
+	if allowed {
+		return d, nil
+	}
 	if d.Action == policy.AttemptPutThrough {
 		d.Action, d.Outcome, d.Nudge = policy.TakeMessage, policy.Message, true
 	}
@@ -116,18 +131,29 @@ func (a *API) startCall(w http.ResponseWriter, r *http.Request) {
 			"priority": contact.Priority, "blocked": caller.Blocked,
 		}
 	}
-	callID, err := a.Store.StartCall(ctx, from, contactID, user.Mode, now)
+	// A call that was put through moments ago and is back with the agent
+	// was not answered: the handset forwarded it here again.
+	bounced := false
+	if ringing, err := a.Store.RingingCall(ctx, from, now.Add(-2*time.Minute)); err == nil && from != "" {
+		bounced = true
+		if err := a.Store.SetConnect(ctx, ringing.ID, "missed", now); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
+	callID, err := a.Store.StartCall(ctx, from, contactID, user.ModeAt(now), now)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	d, err := a.evaluate(r, user, caller, claim{})
+	d, err := a.evaluate(r, user, caller, claim{}, store.Call{ID: callID, CallerNumber: from})
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"call_id":  callID,
+		"bounced":  bounced,
 		"user":     map[string]string{"name": user.Name, "language": user.Language},
 		"caller":   callerJSON,
 		"decision": toDecisionJSON(d),
@@ -175,12 +201,12 @@ func (a *API) decide(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	user, _, caller, err := a.callerOf(r)
+	user, call, caller, err := a.callerOf(r)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	d, err := a.evaluate(r, user, caller, body)
+	d, err := a.evaluate(r, user, caller, body, call.Call)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -211,7 +237,7 @@ func (a *API) finishCall(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	d, err := a.evaluate(r, user, caller, body.claim)
+	d, err := a.evaluate(r, user, caller, body.claim, call.Call)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -269,6 +295,14 @@ func (a *API) finishCall(w http.ResponseWriter, r *http.Request) {
 	if err := a.Store.FinishCall(ctx, call.ID, end); err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	// From here Exotel's flow asks whether to ring the user (passthru).
+	connecting := d.Action == policy.AttemptPutThrough || d.Then == policy.AttemptPutThrough
+	if connecting {
+		if err := a.Store.SetConnect(ctx, call.ID, "ringing", now); err != nil {
+			a.fail(w, r, err)
+			return
+		}
 	}
 	if a.Log != nil {
 		a.Log.Info("call finished", "call_id", call.ID, "outcome", string(d.Outcome),

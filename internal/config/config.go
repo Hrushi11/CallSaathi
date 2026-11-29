@@ -45,6 +45,10 @@ type Config struct {
 	// StreamSecret guards the media WebSocket; it goes in the URL Exotel
 	// is given, so only Exotel can open a call stream.
 	StreamSecret string
+	// PutThrough lets the agent hand a call to the user's handset. It
+	// needs two more steps in the Exotel flow (see BUILD_PLAN.md), so it
+	// is off until PUT_THROUGH=on.
+	PutThrough bool
 	// UserMSISDN is the demo user's own mobile in E.164, for put-through.
 	UserMSISDN string
 }
@@ -106,6 +110,7 @@ func FromEnv() (Config, error) {
 		ExotelAPIToken:   get("EXOTEL_API_TOKEN", ""),
 		ExotelSubdomain:  get("EXOTEL_SUBDOMAIN", "api.exotel.com"),
 		StreamSecret:     get("STREAM_SECRET", ""),
+		PutThrough:       get("PUT_THROUGH", "") == "on",
 	}
 	// Numbers may be typed the way they are dialled (02048565367).
 	for _, n := range []struct {

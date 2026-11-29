@@ -54,7 +54,11 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	app := &api.API{Store: db, Log: log, AppToken: cfg.AppAPIToken, AgentToken: cfg.AgentAPIToken}
+	app := &api.API{
+		Store: db, Log: log, AppToken: cfg.AppAPIToken, AgentToken: cfg.AgentAPIToken,
+		RecordingsDir: cfg.RecordingsDir, PutThrough: cfg.PutThrough,
+		Reseed: func(ctx context.Context) error { return seed(ctx, log, db, cfg) },
+	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           httpx.NewRouter(httpx.Deps{Log: log, Mount: []func(*http.ServeMux){app.Mount}}),

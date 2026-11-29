@@ -15,16 +15,18 @@ import (
 // The JSON here is exactly what mobile/src/api/types.ts declares.
 
 type callJSON struct {
-	ID           string   `json:"id"`
-	At           string   `json:"at"`
-	CallerName   string   `json:"callerName,omitempty"`
-	CallerNumber string   `json:"callerNumber,omitempty"`
-	Outcome      string   `json:"outcome"`
-	ScamTier     string   `json:"scamTier,omitempty"`
-	Category     string   `json:"category,omitempty"`
-	Gist         string   `json:"gist,omitempty"`
-	DurationSec  int      `json:"durationSec"`
-	Flags        []string `json:"flags"`
+	ID           string `json:"id"`
+	At           string `json:"at"`
+	CallerName   string `json:"callerName,omitempty"`
+	CallerNumber string `json:"callerNumber,omitempty"`
+	Outcome      string `json:"outcome"`
+	ScamTier     string `json:"scamTier,omitempty"`
+	Category     string `json:"category,omitempty"`
+	Gist         string `json:"gist,omitempty"`
+	DurationSec  int    `json:"durationSec"`
+	// Audio is the path of the recording on this server, when one was kept.
+	Audio string   `json:"audio,omitempty"`
+	Flags []string `json:"flags"`
 }
 
 type segmentJSON struct {
@@ -74,6 +76,9 @@ func toCallJSON(c store.Call) callJSON {
 	// The app draws one category specially: sales.
 	if c.Category == policy.Sales {
 		j.Category = "sales"
+	}
+	if c.Recording != "" {
+		j.Audio = "/v1/calls/" + c.ID + "/recording"
 	}
 	if c.Degraded {
 		j.Flags = append(j.Flags, "degraded")
@@ -156,6 +161,7 @@ func (a *API) deleteCall(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	a.removeRecording(r.PathValue("id"))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -414,6 +420,7 @@ type homeJSON struct {
 	Status        map[string]string `json:"status"`
 	Offline       bool              `json:"offline"`
 	Digests       []digestJSON      `json:"digests"`
+	Quiet         map[string]string `json:"quiet,omitempty"`
 	PriorityNames []string          `json:"priorityNames"`
 }
 
@@ -494,6 +501,14 @@ func (a *API) home(w http.ResponseWriter, r *http.Request) {
 			// The id changes when a new call arrives, so the app shows it as unplayed.
 			ID: "today-" + today[0].ID, At: iso(today[0].StartedAt), Lines: lines, DurationSec: 3 * len(lines),
 		})
+	}
+	user, err := a.Store.User(ctx)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if user.QuietUntil != nil && now.Before(*user.QuietUntil) {
+		out.Quiet = map[string]string{"until": iso(*user.QuietUntil)}
 	}
 	contacts, err := a.Store.Contacts(ctx)
 	if err != nil {

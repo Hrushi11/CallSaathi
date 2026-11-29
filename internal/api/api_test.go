@@ -21,6 +21,7 @@ type harness struct {
 	t   *testing.T
 	mux *http.ServeMux
 	db  *store.Store
+	api *API
 }
 
 func newHarness(t *testing.T) *harness {
@@ -38,10 +39,17 @@ func newHarness(t *testing.T) *harness {
 	if _, err := db.SeedIfEmpty(ctx, seed, "+919811122233", "+912048565367", now.Add(-48*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	a := &API{Store: db, AppToken: "app-secret", AgentToken: "agent-secret", Now: func() time.Time { return now }}
+	a := &API{
+		Store: db, AppToken: "app-secret", AgentToken: "agent-secret", Now: func() time.Time { return now },
+		RecordingsDir: t.TempDir(),
+		Reseed: func(ctx context.Context) error {
+			_, err := db.SeedIfEmpty(ctx, seed, "+919811122233", "+912048565367", now)
+			return err
+		},
+	}
 	mux := http.NewServeMux()
 	a.Mount(mux)
-	return &harness{t, mux, db}
+	return &harness{t, mux, db, a}
 }
 
 // do sends a request as the app ("app"), the agent ("agent") or nobody ("").

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
@@ -22,6 +23,20 @@ type User struct {
 	Senior   bool
 	// DID is the CallSaathi number that answers for this user.
 	DID string
+	// QuietUntil is when Do Not Disturb ends; nil when it is off.
+	QuietUntil *time.Time
+	// Settings is the JSON object of settings the app has changed.
+	Settings  string
+	SetupDone bool
+}
+
+// ModeAt is the mode in force at a moment: Do Not Disturb while a quiet
+// session is running, otherwise the user's standing mode.
+func (u User) ModeAt(now time.Time) policy.Mode {
+	if u.QuietUntil != nil && now.Before(*u.QuietUntil) {
+		return policy.DND
+	}
+	return u.Mode
 }
 
 // Contact is a saved person and every number saved for them.
@@ -125,11 +140,71 @@ func (s *Store) SeedIfEmpty(ctx context.Context, seed Seed, msisdn, did string, 
 func (s *Store) User(ctx context.Context) (User, error) {
 	var u User
 	var mode string
+	var quiet sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, msisdn, name, language, voice, mode, senior_flag, did FROM user LIMIT 1`).
-		Scan(&u.ID, &u.MSISDN, &u.Name, &u.Language, &u.Voice, &mode, &u.Senior, &u.DID)
-	u.Mode = policy.Mode(mode)
+		`SELECT id, msisdn, name, language, voice, mode, senior_flag, did, quiet_until, settings, setup_done
+		   FROM user LIMIT 1`).
+		Scan(&u.ID, &u.MSISDN, &u.Name, &u.Language, &u.Voice, &mode, &u.Senior, &u.DID,
+			&quiet, &u.Settings, &u.SetupDone)
+	u.Mode, u.QuietUntil = policy.Mode(mode), parsePtr(quiet)
 	return u, found(err)
+}
+
+// SetQuiet starts Do Not Disturb until the given time, or ends it with nil.
+func (s *Store) SetQuiet(ctx context.Context, until *time.Time) error {
+	return affected(s.db.ExecContext(ctx, `UPDATE user SET quiet_until = ?`, stampPtr(until)))
+}
+
+// SetSetupDone records whether setup has been finished.
+func (s *Store) SetSetupDone(ctx context.Context, done bool) error {
+	return affected(s.db.ExecContext(ctx, `UPDATE user SET setup_done = ?`, done))
+}
+
+// SaveSettings stores the app's changed settings, and the two that the
+// agent also reads: the user's name and language.
+func (s *Store) SaveSettings(ctx context.Context, settings, name, language string) error {
+	return affected(s.db.ExecContext(ctx,
+		`UPDATE user SET settings = ?, name = ?, language = ?`, settings, name, language))
+}
+
+// Contact returns one saved person.
+func (s *Store) Contact(ctx context.Context, contactID string) (Contact, error) {
+	var c Contact
+	var groups string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, name, COALESCE(relation, ''), groups, priority FROM contact WHERE id = ?`, contactID).
+		Scan(&c.ID, &c.Name, &c.Relation, &groups, &c.Priority)
+	if err != nil {
+		return c, found(err)
+	}
+	_ = json.Unmarshal([]byte(groups), &c.Groups)
+	c.Numbers, err = s.numbersOf(ctx, c.ID)
+	return c, err
+}
+
+// SetPriority says whether a person rings in every mode.
+func (s *Store) SetPriority(ctx context.Context, contactID string, priority bool) error {
+	return affected(s.db.ExecContext(ctx, `UPDATE contact SET priority = ? WHERE id = ?`, priority, contactID))
+}
+
+// SetGroup moves a person into one group, or out of all groups with "".
+func (s *Store) SetGroup(ctx context.Context, contactID, group string) error {
+	groups := "[]"
+	if group != "" {
+		body, err := json.Marshal([]string{group})
+		if err != nil {
+			return err
+		}
+		groups = string(body)
+	}
+	return affected(s.db.ExecContext(ctx, `UPDATE contact SET groups = ? WHERE id = ?`, groups, contactID))
+}
+
+// Reset deletes the user and everything that belongs to them. The schema
+// cascades from the user row.
+func (s *Store) Reset(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM user`)
+	return err
 }
 
 // Contacts lists saved people, priority first, then by name.
