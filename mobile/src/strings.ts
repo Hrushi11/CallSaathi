@@ -481,7 +481,8 @@ export const strings = {
         step: (n: number) => `Step ${n} of 3`,
         body: 'Dial this code from your phone’s own dialler. You’ll see a short confirmation.',
         iosHow:
-          'Copy the code, open the Phone app, press and hold above the keypad to paste, then press call.',
+          'Open the Phone app and go to Keypad. Type this code exactly as shown, or paste it: press and hold the empty space above the keypad and choose Paste. Then press the green call button.',
+        copied: 'Copied',
         androidHow: 'The dialler opens with the code typed in. Press call.',
         openDialler: 'Open the dialler',
         copyCode: 'Copy the code',

@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {Platform, StyleSheet, View} from 'react-native';
 import {useApi} from '../../api/ApiProvider';
 import {ForwardCondition} from '../../api/types';
@@ -40,6 +40,16 @@ export function GuidedForwardingStep({
   const notify = useUndoBar();
   const s = strings.onb.fwd;
   const g = s.guided;
+
+  // Which step's code was just copied: the button says so for a moment.
+  const [copied, setCopied] = useState<ForwardCondition | null>(null);
+  useEffect(() => {
+    if (!copied) {
+      return;
+    }
+    const id = setTimeout(() => setCopied(null), 2500);
+    return () => clearTimeout(id);
+  }, [copied]);
 
   const current = conditions.find(c => state[c] !== 'done');
   const index = current ? conditions.indexOf(current) : conditions.length;
@@ -82,7 +92,7 @@ export function GuidedForwardingStep({
   const code = api.onboarding.manualCode(current);
   const copy = () => {
     Clipboard.setStringAsync(code)
-      .then(() => notify({text: s.copied}))
+      .then(() => setCopied(current))
       .catch(() => notify({text: strings.actionFailed}));
   };
   const dial = () => {
@@ -149,27 +159,43 @@ export function GuidedForwardingStep({
       <Text variant="caption" color="inkMuted" style={styles.gapSm}>
         {ios ? g.iosHow : g.androidHow}
       </Text>
-      <View style={styles.buttons}>
-        <View style={styles.flex}>
-          <Button
-            testID={ios ? 'fwd-copy' : 'fwd-dial'}
-            size="small"
-            kind="outline"
-            label={ios ? g.copyCode : g.openDialler}
-            onPress={ios ? copy : dial}
-          />
+      {ios ? (
+        // An iPhone will not dial a code containing * or # from a link, so
+        // there is no dialler button here: copy, or type it in.
+        <View style={styles.buttons}>
+          <View style={styles.flex}>
+            <Button
+              testID="fwd-copy"
+              size="small"
+              kind="outline"
+              label={copied === current ? g.copied : g.copyCode}
+              onPress={copy}
+            />
+          </View>
         </View>
-        <View style={styles.gap} />
-        <View style={styles.flex}>
-          <Button
-            testID={ios ? 'fwd-dial' : 'fwd-copy'}
-            size="small"
-            kind="outline"
-            label={ios ? g.openDialler : g.copyCode}
-            onPress={ios ? dial : copy}
-          />
+      ) : (
+        <View style={styles.buttons}>
+          <View style={styles.flex}>
+            <Button
+              testID="fwd-dial"
+              size="small"
+              kind="outline"
+              label={g.openDialler}
+              onPress={dial}
+            />
+          </View>
+          <View style={styles.gap} />
+          <View style={styles.flex}>
+            <Button
+              testID="fwd-copy"
+              size="small"
+              kind="outline"
+              label={copied === current ? g.copied : g.copyCode}
+              onPress={copy}
+            />
+          </View>
         </View>
-      </View>
+      )}
       <Text variant="caption" color="inkMuted" style={styles.gapSm}>
         {g.noLuck}
       </Text>

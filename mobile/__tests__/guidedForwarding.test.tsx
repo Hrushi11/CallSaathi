@@ -123,12 +123,13 @@ describe('GuidedForwardingStep', () => {
     expect(onTest).toHaveBeenCalledTimes(1);
   });
 
-  it('iPhone: copying is the first action, with how to paste it', async () => {
+  it('iPhone: copy or type the code; no dialler button, since iOS will not dial it', async () => {
     const {api} = liveClient(() => false);
     await renderScreen(<Harness os="ios" onTest={jest.fn()} />, api);
     expect(
-      screen.getByText(/press and hold above the keypad to paste/),
+      screen.getByText(/Type this code exactly as shown, or paste it/),
     ).toBeTruthy();
+    expect(screen.queryByTestId('fwd-dial')).toBeNull();
     await fireEvent.press(screen.getByText('Copy the code'));
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith('**67*02048565367#');
     expect(await screen.findByText('Copied')).toBeTruthy();
@@ -148,10 +149,10 @@ describe('GuidedForwardingStep', () => {
     );
   });
 
-  it('says so when the dialler will not take the code', async () => {
+  it('Android: says so when the dialler will not take the code', async () => {
     jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(false);
     const {api} = liveClient(() => false);
-    await renderScreen(<Harness os="ios" onTest={jest.fn()} />, api);
+    await renderScreen(<Harness os="android" onTest={jest.fn()} />, api);
     await fireEvent.press(screen.getByText('Open the dialler'));
     expect(
       await screen.findByText(
