@@ -11,7 +11,7 @@ const App: React.ComponentType = require('../src/App').default;
 
 describe('setup on real data', () => {
   it('is reachable from the development menu and shows the steps that dial', async () => {
-    global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
+    globalThis.fetch = jest.fn(() => Promise.reject(new Error('offline')));
     await render(<App />);
     const tabs = await screen.findAllByText('Home');
     await fireEvent(tabs[tabs.length - 1], 'longPress');
