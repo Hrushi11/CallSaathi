@@ -90,4 +90,4 @@ Nothing blocks the next part. These wait for information the build does not have
 
 - **Pricing.** Screens say ₹299 a month after 30 free days, as in the design prompts. PRODUCT_SPEC still lists pricing as open.
 - **Sanchar Saathi.** "Report" shows the details and opens the portal's home page. Whether a report can be pre-filled is an open question in TECH_SPEC §27.
-- **Put-through on the handset.** P-34 is built as a screen, but showing who is calling and why before the phone rings needs native incoming-call handling that the screening role alone does not give. See the first question list in the project history.
+- **Put-through on the handset.** P-34 is built as a screen, but showing who is calling and why before the phone rings needs native incoming-call handling that the screening role alone does not give (ADR-001).
