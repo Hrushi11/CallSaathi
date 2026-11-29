@@ -5,13 +5,17 @@
 import asyncio
 import base64
 import json
+import tempfile
 import unittest
+import wave
 from array import array
+from pathlib import Path
 
 from call_logic import (
     CHUNK,
     CallSession,
     Downsample24kTo8k,
+    Recorder,
     SaathiAPI,
     build_instructions,
     clean_claim,
@@ -26,7 +30,7 @@ class FakeAPI:
     def __init__(self, start=None, decision=None):
         self.start = start
         self.decision = decision
-        self.turns, self.decides, self.finishes = [], [], []
+        self.turns, self.decides, self.finishes, self.recordings = [], [], [], []
 
     def start_call(self, from_number):
         self.from_number = from_number
@@ -42,6 +46,9 @@ class FakeAPI:
     def finish(self, call_id, report):
         self.finishes.append(report)
         return {"outcome": "message"}
+
+    def set_recording(self, call_id):
+        self.recordings.append(call_id)
 
 
 START = {
@@ -60,7 +67,7 @@ class Clock:
         return self.t
 
 
-def session(api, clock=None):
+def session(api, clock=None, recordings_dir=None):
     to_openai, to_exotel = [], []
 
     async def send_openai(m):
@@ -70,7 +77,8 @@ def session(api, clock=None):
         to_exotel.append(m)
 
     s = CallSession(api, send_openai, send_exotel, "stream-1", model="m", voice="v",
-                    transcribe_model="t", clock=clock or Clock(), log=lambda *_: None)
+                    transcribe_model="t", recordings_dir=recordings_dir, clock=clock or Clock(),
+                    log=lambda *_: None)
     return s, to_openai, to_exotel
 
 
@@ -307,6 +315,105 @@ class CallTest(unittest.TestCase):
         run(s.on_openai(tool_call("press_key", {"key": "1"}, "y")))
         self.assertIn("error", json.loads(to_openai[2]["item"]["output"]))
         self.assertEqual(api.decides[0]["category"], "")
+
+
+def pcm(*samples):
+    return array("h", samples).tobytes()
+
+
+def media(payload):
+    return {"event": "media", "media": {"payload": base64.b64encode(payload).decode()}}
+
+
+class RecorderTest(unittest.TestCase):
+    def test_the_agent_is_placed_where_the_caller_has_reached(self):
+        r = Recorder()
+        r.heard(pcm(1, 1, 1, 1))
+        r.said(pcm(10, 10))
+        self.assertEqual(list(array("h", r.mixed())), [1, 1, 1, 1, 10, 10])
+
+    def test_overlapping_speech_is_added_and_never_wraps(self):
+        r = Recorder()
+        r.said(pcm(30000, 5))
+        r.heard(pcm(30000, 5))
+        self.assertEqual(list(array("h", r.mixed())), [32767, 10])
+
+    def test_an_interruption_drops_what_was_not_yet_played(self):
+        r = Recorder()
+        r.heard(pcm(0, 0))
+        r.said(pcm(7, 7, 7, 7))
+        r.interrupted()
+        self.assertEqual(list(array("h", r.mixed())), [0, 0])
+
+    def test_it_writes_an_8k_mono_wav_readable_only_by_its_owner(self):
+        r = Recorder()
+        r.heard(pcm(1, 2, 3))
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "sub" / "c.wav"
+            r.save(path)
+            with wave.open(str(path)) as f:
+                self.assertEqual((f.getnchannels(), f.getsampwidth(), f.getframerate(), f.getnframes()),
+                                 (1, 2, 8000, 3))
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+
+class RecordingAndPutThroughTest(unittest.TestCase):
+    def test_a_finished_call_leaves_its_recording_and_says_so(self):
+        api = FakeAPI(start=START)
+        with tempfile.TemporaryDirectory() as d:
+            s, _, _ = session(api, recordings_dir=d)
+
+            async def go():
+                await s.begin("+919000000001")
+                await s.on_exotel(media(pcm(*([5] * 160))))
+                await s.close()
+            run(go())
+            self.assertTrue((Path(d) / "call-1.wav").exists())
+        self.assertEqual(api.recordings, ["call-1"])
+
+    def test_nothing_is_written_when_the_call_was_not_saved(self):
+        api = FakeAPI(start=None)
+        with tempfile.TemporaryDirectory() as d:
+            s, _, _ = session(api, recordings_dir=d)
+
+            async def go():
+                await s.begin("+919000000001")
+                await s.on_exotel(media(pcm(1, 2)))
+                await s.close()
+            run(go())
+            self.assertEqual(list(Path(d).iterdir()), [])
+        self.assertEqual(api.recordings, [])
+
+    def test_no_folder_means_no_recording(self):
+        api = FakeAPI(start=START)
+        s, _, _ = session(api)
+
+        async def go():
+            await s.begin("+919000000001")
+            await s.on_exotel(media(pcm(1, 2)))
+            await s.close()
+        run(go())
+        self.assertEqual(api.recordings, [])
+
+    def test_a_put_through_says_one_line_and_ends_the_agents_part(self):
+        api = FakeAPI(start=START, decision={"action": "attempt_put_through", "outcome": "put_through"})
+        s, to_openai, _ = session(api)
+
+        async def go():
+            await s.begin("+919000000001")
+            await s.on_openai(tool_call("decide", {"category": "delivery"}))
+        run(go())
+        out = json.loads([m for m in to_openai if m["type"] == "conversation.item.create"][-1]["item"]["output"])
+        self.assertIn("connecting you to Rohan now", out["do"])
+        self.assertIn("finish_call", out["then"])
+
+    def test_a_call_that_came_back_unanswered_is_not_greeted_afresh(self):
+        api = FakeAPI(start={**START, "bounced": True})
+        s, to_openai, _ = session(api)
+        run(s.begin("+919000000001"))
+        opening = to_openai[-1]["response"]["instructions"]
+        self.assertIn("couldn't pick up", opening)
+        self.assertNotIn("recorded line", opening)
 
 
 class SaathiAPITest(unittest.TestCase):

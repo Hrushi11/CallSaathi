@@ -16,7 +16,9 @@ import json
 import time
 import urllib.error
 import urllib.request
+import wave
 from array import array
+from pathlib import Path
 
 CHUNK = 3200  # 200 ms of 8 kHz audio; Exotel wants multiples of 320 bytes
 MAX_CALL_SECONDS = 180  # no agent call lasts longer than three minutes
@@ -56,6 +58,56 @@ class Downsample24kTo8k:
         out = array("h", [(s[i] + s[i + 1] + s[i + 2]) // 3 for i in range(0, usable, 3)])
         self.carry = s[usable:]
         return out.tobytes()
+
+
+class Recorder:
+    """Keeps both sides of a call as one 8 kHz track.
+
+    The caller's audio arrives in real time, so its length is the clock.
+    The agent's audio is sent in bursts, faster than it plays, so each
+    burst is placed where the caller's track has reached, or after the
+    agent's previous words if those are still playing."""
+
+    def __init__(self):
+        self.caller = bytearray()
+        self.agent = bytearray()
+
+    def heard(self, pcm: bytes) -> None:
+        self.caller.extend(pcm)
+
+    def said(self, pcm: bytes) -> None:
+        if len(self.agent) < len(self.caller):
+            gap = len(self.caller) - len(self.agent)
+            self.agent.extend(b"\x00" * (gap - gap % 2))
+        self.agent.extend(pcm)
+
+    def interrupted(self) -> None:
+        """The caller cut in: what the agent had not yet played was dropped."""
+        if len(self.agent) > len(self.caller):
+            del self.agent[len(self.caller) - len(self.caller) % 2:]
+
+    def empty(self) -> bool:
+        return not self.caller and not self.agent
+
+    def mixed(self) -> bytes:
+        a, b = array("h", bytes(self.caller[:len(self.caller) - len(self.caller) % 2])), \
+            array("h", bytes(self.agent[:len(self.agent) - len(self.agent) % 2]))
+        if len(a) < len(b):
+            a, b = b, a
+        out = array("h", a)
+        for i, v in enumerate(b):
+            out[i] = max(-32768, min(32767, out[i] + v))
+        return out.tobytes()
+
+    def save(self, path) -> None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(path), "wb") as f:
+            f.setnchannels(1)
+            f.setsampwidth(2)
+            f.setframerate(8000)
+            f.writeframes(self.mixed())
+        path.chmod(0o600)
 
 
 # ---------- the Go server ----------
@@ -98,6 +150,14 @@ class SaathiAPI:
     def finish(self, call_id: str, report: dict):
         return self._post(f"/internal/calls/{call_id}/finish", report)
 
+    def set_recording(self, call_id: str):
+        return self._post(f"/internal/calls/{call_id}/recording", {})
+
+    def should_connect(self, from_number: str) -> bool:
+        """Exotel asking whether to ring the user now. No answer means no."""
+        reply = self._post("/internal/passthru", {"from": from_number or ""})
+        return bool(reply and reply.get("connect") is True)
+
 
 # ---------- what the model is told ----------
 
@@ -118,6 +178,9 @@ ACTION_GUIDE = {
     "withhold": (
         "Do not connect them and do not agree to anything. Take their name and office, and say "
         "{user} will contact their organisation through its published number."
+    ),
+    "attempt_put_through": (
+        "Say exactly: \"Please stay on the line, I'm connecting you to {user} now.\" Say nothing else."
     ),
     "end_as_scam": "Say exactly: \"This call is being ended. Goodbye.\" Say nothing else.",
     "deliver_custom_message": "Say this to them, word for word: \"{text}\". Then offer to take a reply.",
@@ -164,6 +227,16 @@ government office and demands something, asks for an OTP, PIN or card number, de
 or tells you to keep the call secret or move to WhatsApp: call `decide` with scam set to
 "likely" (two or more of these) or "suspicious" (one of them), and follow what it returns.
 A courier asking where to leave a parcel is not a scam.{known}"""
+
+
+def bounced_instruction(user_name: str) -> str:
+    """The caller was put through, the phone was not answered, and the
+    call has come back."""
+    user = user_name or "the owner of this number"
+    return (
+        f"Say exactly this, in one breath: \"I'm sorry, {user} couldn't pick up just now. "
+        "May I take a message?\""
+    )
 
 
 def greeting_instruction(user_name: str) -> str:
@@ -252,7 +325,7 @@ class CallSession:
     that take a dict; `api` is a SaathiAPI or anything shaped like one."""
 
     def __init__(self, api, send_openai, send_exotel, stream_sid, *, model="", voice="",
-                 transcribe_model="", clock=time.monotonic, log=print):
+                 transcribe_model="", recordings_dir=None, clock=time.monotonic, log=print):
         self.api = api
         self._openai = send_openai
         self._exotel = send_exotel
@@ -270,6 +343,9 @@ class CallSession:
         self.started = clock()
         self._out = bytearray()
         self._down = Downsample24kTo8k()
+        # Where the call's audio is written when it ends; None keeps none.
+        self.recordings_dir = recordings_dir
+        self.recorder = Recorder()
 
     async def _api(self, fn, *args):
         return await asyncio.to_thread(fn, *args)
@@ -279,11 +355,12 @@ class CallSession:
     async def begin(self, from_number: str) -> None:
         """Looks the caller up, configures the model and makes it speak first."""
         ctx = await self._api(self.api.start_call, from_number)
-        caller, decision = None, None
+        caller, decision, bounced = None, None, False
         if ctx:
             self.call_id = ctx.get("call_id")
             self.user_name = (ctx.get("user") or {}).get("name", "")
             caller, decision = ctx.get("caller"), ctx.get("decision")
+            bounced = ctx.get("bounced") is True
         else:
             self.log("[saathi] Go server not reachable: answering without rules or saving")
 
@@ -333,6 +410,8 @@ class CallSession:
             opening = instruction_for(decision, self.user_name) + " Then say goodbye."
             await self._record({})
             self._hang_up_soon()
+        elif bounced:
+            opening = bounced_instruction(self.user_name)
         else:
             opening = greeting_instruction(self.user_name)
         await self._openai({"type": "response.create", "response": {"instructions": opening}})
@@ -343,6 +422,7 @@ class CallSession:
         event = msg.get("event")
         if event == "media":
             pcm = base64.b64decode(msg["media"]["payload"])
+            self.recorder.heard(pcm)
             await self._openai({
                 "type": "input_audio_buffer.append",
                 "audio": base64.b64encode(upsample_8k_to_24k(pcm)).decode(),
@@ -377,6 +457,7 @@ class CallSession:
         elif t == "input_audio_buffer.speech_started":
             # The caller started talking: stop the agent's audio on the phone at once.
             self._out.clear()
+            self.recorder.interrupted()
             await self._exotel({"event": "clear", "stream_sid": self.stream_sid})
 
         elif t == "response.output_audio_transcript.done":
@@ -392,6 +473,7 @@ class CallSession:
             self.log(f"[openai error] {ev.get('error')}")
 
     async def _send_audio(self, pcm: bytes) -> None:
+        self.recorder.said(pcm)
         await self._exotel({
             "event": "media",
             "stream_sid": self.stream_sid,
@@ -417,7 +499,8 @@ class CallSession:
             self.claim = clean_claim(args)
             decision = await self._api(self.api.decide, self.call_id, self.claim) if self.call_id else None
             result = {"do": instruction_for(decision, self.user_name)}
-            if (decision or {}).get("action") in ("end_as_scam", "decline", "end_politely"):
+            if (decision or {}).get("action") in ("end_as_scam", "decline", "end_politely",
+                                                  "attempt_put_through"):
                 result["then"] = "Call finish_call now, and say nothing after the line above."
         elif name == "finish_call":
             await self._record(args)
@@ -466,3 +549,18 @@ class CallSession:
         """Called once when the call is over, however it ended. A caller who
         hangs up early still gets a log entry."""
         await self._record({})
+        await self._keep_recording()
+
+    async def _keep_recording(self) -> None:
+        """Writes the call's audio next to the database and tells the Go
+        server it is there. Without a saved call there is nothing to attach
+        it to, so nothing is written."""
+        if not self.recordings_dir or not self.call_id or self.recorder.empty():
+            return
+        path = Path(self.recordings_dir) / f"{self.call_id}.wav"
+        try:
+            await asyncio.to_thread(self.recorder.save, path)
+        except OSError as e:
+            self.log(f"[saathi] recording not kept: {type(e).__name__}")
+            return
+        await self._api(self.api.set_recording, self.call_id)

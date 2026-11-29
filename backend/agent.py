@@ -17,11 +17,13 @@ Settings come from the .env file in the repo root: OPENAI_API_KEY,
 AGENT_API_TOKEN and SAATHI_API_URL. Never put a key in this file.
 """
 import asyncio
+import hmac
 import json
 import os
 import sys
 from http import HTTPStatus
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from dotenv import load_dotenv
 from websockets.asyncio.client import connect
@@ -44,6 +46,15 @@ VOICE = os.environ.get("OPENAI_VOICE", "marin")
 # value to switch transcripts of the caller off.
 TRANSCRIBE_MODEL = os.environ.get("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
 OPENAI_URL = f"wss://api.openai.com/v1/realtime?model={MODEL}"
+
+# Where each call's audio is written; the Go server serves it from here.
+RECORDINGS_DIR = Path(os.environ.get("RECORDINGS_DIR", "data/recordings"))
+if not RECORDINGS_DIR.is_absolute():
+    RECORDINGS_DIR = Path(__file__).resolve().parent.parent / RECORDINGS_DIR
+# With STREAM_KEY_REQUIRED=on, a call is accepted only from
+# wss://<tunnel-host>/ws?key=<STREAM_SECRET>.
+STREAM_SECRET = os.environ.get("STREAM_SECRET", "")
+KEY_REQUIRED = os.environ.get("STREAM_KEY_REQUIRED", "") == "on" and bool(STREAM_SECRET)
 
 API = SaathiAPI(os.environ.get("SAATHI_API_URL", "http://127.0.0.1:3000"),
                 os.environ.get("AGENT_API_TOKEN", ""))
@@ -78,6 +89,7 @@ async def handle_call(exotel):
                 model=MODEL,
                 voice=VOICE,
                 transcribe_model=TRANSCRIBE_MODEL,
+                recordings_dir=RECORDINGS_DIR,
             )
             await session.begin(from_number)
             print(f"OpenAI session open ({MODEL}, voice={VOICE})")
@@ -115,27 +127,47 @@ async def handle_call(exotel):
         print("=== Call ended ===")
 
 
-def plain_http(connection, request):
-    """Answer an ordinary web request instead of failing the handshake.
+async def before_call(connection, request):
+    """Runs on every request, before it becomes a call.
 
-    A browser, or anything else that opens the tunnel address over https,
-    is not a call. Say so and carry on; only wss:// requests become calls.
+    Three kinds of request arrive here:
+    - Exotel's stream (a WebSocket upgrade): let through, after the key
+      check when STREAM_KEY_REQUIRED=on.
+    - Exotel's Passthru applet asking "/passthru": answered 200 to connect
+      the caller to the user, 302 to end the call. The Go server decides.
+    - Anything else (a browser, a health check): told the agent is running.
     """
-    if "websocket" not in request.headers.get("Upgrade", "").lower():
-        print(f"[http] plain request for {request.path}: not a call (Exotel must use wss://<tunnel-host>/ws)")
-        return connection.respond(
-            HTTPStatus.OK,
-            "CallSaathi agent is running. Calls connect here over wss://.\n",
-        )
-    return None
+    url = urlsplit(request.path)
+    query = parse_qs(url.query)
+
+    if "websocket" in request.headers.get("Upgrade", "").lower():
+        if KEY_REQUIRED and not hmac.compare_digest(query.get("key", [""])[0], STREAM_SECRET):
+            print("[ws] refused: missing or wrong key")
+            return connection.respond(HTTPStatus.UNAUTHORIZED, "unauthorized\n")
+        return None
+
+    if url.path.rstrip("/") == "/passthru":
+        from_number = (query.get("CallFrom") or query.get("From") or [""])[0]
+        connect_now = await asyncio.to_thread(API.should_connect, from_number)
+        print(f"[passthru] {'connect to the user' if connect_now else 'do not connect'}")
+        if connect_now:
+            return connection.respond(HTTPStatus.OK, "connect\n")
+        return connection.respond(HTTPStatus.FOUND, "end\n")
+
+    print(f"[http] plain request for {url.path}: not a call (Exotel must use wss://<tunnel-host>/ws)")
+    return connection.respond(
+        HTTPStatus.OK,
+        "CallSaathi agent is running. Calls connect here over wss://.\n",
+    )
 
 
 async def main():
     async with serve(
-        handle_call, "0.0.0.0", PORT, max_size=None, process_request=plain_http
+        handle_call, "0.0.0.0", PORT, max_size=None, process_request=before_call
     ):
         print(f"CallSaathi agent listening on port {PORT}")
         print(f"  tunnel:  cloudflared tunnel --url http://localhost:{PORT}")
+        print(f"  key:     {'required (?key=...)' if KEY_REQUIRED else 'not required'}")
         print(f"  rules:   {API.base_url} ({'token set' if API.token else 'NO AGENT_API_TOKEN: calls will not be saved'})")
         await asyncio.Future()
 
