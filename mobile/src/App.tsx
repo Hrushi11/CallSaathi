@@ -3,8 +3,8 @@ import {
   DefaultTheme,
   NavigationContainer,
 } from '@react-navigation/native';
-import React, {useEffect, useMemo, useState} from 'react';
-import {DevSettings, StatusBar} from 'react-native';
+import {StatusBar} from 'expo-status-bar';
+import React, {useCallback, useMemo, useState} from 'react';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {ApiProvider} from './api/ApiProvider';
 import {Scenario, createMockClient, scenarios} from './api/mock';
@@ -12,7 +12,7 @@ import {ApiClient} from './api/types';
 import {RootTabs} from './navigation/RootTabs';
 import {ThemeProvider, useTheme} from './theme/ThemeProvider';
 
-function Shell() {
+function Shell({onHomeLongPress}: {onHomeLongPress?: () => void}) {
   const {colors, scheme} = useTheme();
   const navTheme = useMemo(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -30,12 +30,8 @@ function Shell() {
   }, [colors, scheme]);
   return (
     <NavigationContainer theme={navTheme}>
-      <StatusBar
-        translucent
-        backgroundColor="transparent"
-        barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'}
-      />
-      <RootTabs />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <RootTabs onHomeLongPress={onHomeLongPress} />
     </NavigationContainer>
   );
 }
@@ -48,16 +44,16 @@ type Props = {
 export default function App({client}: Props) {
   const [scenario, setScenario] = useState<Scenario>('healthy');
 
-  // Development only: step through the Home states from the dev menu.
-  useEffect(() => {
-    if (__DEV__ && !client) {
-      DevSettings.addMenuItem('CallSaathi: next demo state', () =>
-        setScenario(
-          s => scenarios[(scenarios.indexOf(s) + 1) % scenarios.length],
-        ),
-      );
-    }
-  }, [client]);
+  // Development only: long-press the Home tab to step through the Home
+  // states (healthy, first run, broken forwarding, ...) on mock data.
+  const nextScenario = useCallback(
+    () =>
+      setScenario(
+        s => scenarios[(scenarios.indexOf(s) + 1) % scenarios.length],
+      ),
+    [],
+  );
+  const onHomeLongPress = __DEV__ && !client ? nextScenario : undefined;
 
   const api = useMemo(
     () => client ?? createMockClient(scenario),
@@ -68,7 +64,7 @@ export default function App({client}: Props) {
     <SafeAreaProvider>
       <ThemeProvider>
         <ApiProvider client={api}>
-          <Shell />
+          <Shell onHomeLongPress={onHomeLongPress} />
         </ApiProvider>
       </ThemeProvider>
     </SafeAreaProvider>

@@ -8,6 +8,7 @@ How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built
 
 - **Specs decide.** PRODUCT_SPEC, TECH_SPEC, UX_SPEC, DESIGN_SPEC and ADR are the source of truth. Copy on screens is verbatim from DESIGN_SPEC.
 - **Text beats render.** Where a PNG in `designs/` disagrees with the DESIGN_SPEC prompt it was generated from, the prompt wins. The PNGs are the visual reference for spacing and feel.
+- **Expo for the UI.** The app is an Expo SDK 58 project, checked on a real phone through Expo Go (ADR-009). Native Android code waits for an Expo development build.
 - **UI runs on mock data.** Screens read through `mobile/src/api/types.ts`. `mock.ts` serves fixtures now; a REST client replaces it in part B-6 with no screen changes.
 - **Every screen draws its states:** loading, empty, error, offline and degraded where they apply, in light and dark.
 - **AI is someone else's part.** Hrushikesh owns speech recognition, synthesis, the dialogue model and the scam classifier. This plan builds the interfaces and fakes around them, not the models.
@@ -36,7 +37,7 @@ All 60 screens in `designs/`, grouped so each part is a usable piece of the app.
 | **UI-7** | Family: empty and invite, setup mirror, dashboard, guardian scam alert, daily summary, remote edit and ended | P-40 to P-45 | US-FAM-1 to US-FAM-11, US-SEN-4, US-SEN-5 | UI-3 |
 | **UI-8** | Senior scale: consent, home, who called, quiet and call family, scam alert, announce a caller, notice card | P-46 to P-52 | US-SEN-3, US-SEN-7, US-SEN-9 to US-SEN-13, US-SCM-17 | UI-1 |
 | **UI-9** | Settings: languages and voice, privacy and recordings, forwarding and rhythm, plan, export and delete | P-54 to P-58 | US-LNG-3, US-LNG-8, US-PRV-3 to US-PRV-7, US-SUM-13, US-ACC-5, US-ACC-6 | UI-3 |
-| **UI-10** | System surfaces: quick-settings tile, widget, four notification channels | P-33, P-59 | US-DND-1, US-DND-10, US-SUM-4, US-SUM-5 | Kotlin native code; after B-6 |
+| **UI-10** | System surfaces: quick-settings tile, widget, four notification channels | P-33, P-59 | US-DND-1, US-DND-10, US-SUM-4, US-SUM-5 | Kotlin native code in an Expo development build; after B-6 |
 
 P-60 (SMS) has no app screen. It is message text sent by the backend.
 
@@ -50,7 +51,7 @@ These need native code or a backend and are wired in the part named:
 | --- | --- |
 | Audio playback (digests, recordings) | Needs a playback library; your approval, then UI-2 |
 | Microphone capture and live transcript | AI part |
-| Permission dialogs, screening role, forwarding codes, test call | Kotlin modules, after B-6 |
+| Permission dialogs, screening role, forwarding codes, test call | Kotlin modules in an Expo development build, after B-6 |
 | Payment sheet | Out of prototype scope |
 | Real data | B-6 |
 

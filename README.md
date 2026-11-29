@@ -20,15 +20,24 @@ This repository is a single-user prototype. Start with these documents:
 
 ## Mobile app
 
-Requirements: Node 18 or later. To run on a device you also need JDK 17 and the Android SDK.
+An Expo (SDK 58) React Native app. Requirements: Node 20 or later, and the Expo Go app on your phone.
 
 ```sh
 make mobile-install   # install dependencies
 make mobile-check     # lint, format check, type check, tests
-make mobile-android   # build and run on a connected device or emulator
+make mobile-start     # start the dev server and show a QR code
 ```
 
-In a debug build, open the React Native dev menu and choose **CallSaathi: next demo state** to step through the Home states: healthy, first run, broken forwarding, payment lapse, offline, outage, load error.
+To run it on a phone:
+
+1. Install **Expo Go** from the App Store or Play Store.
+2. Put the phone and this computer on the same Wi-Fi.
+3. Run `make mobile-start`, then scan the QR code: with the Camera app on iPhone, or from inside Expo Go on Android.
+4. If the phone cannot reach the computer, run `cd mobile && npx expo start --tunnel` instead.
+
+In a development build, **long-press the Home tab** to step through the Home states: healthy, first run, broken forwarding, payment lapse, offline, outage, load error.
+
+Expo Go cannot run the app's own native Android code (call screening, forwarding, notification channels). Those parts will need an Expo development build on an Android device; see ADR-009.
 
 | Path | Contents |
 | --- | --- |

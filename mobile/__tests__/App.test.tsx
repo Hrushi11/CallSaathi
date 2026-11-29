@@ -5,7 +5,7 @@ import {createMockClient} from '../src/api/mock';
 
 describe('App shell', () => {
   it('has exactly four labelled tabs and opens on Home', async () => {
-    render(<App client={createMockClient('healthy', 0)} />);
+    await render(<App client={createMockClient('healthy', 0)} />);
     expect(await screen.findByText('Answering your calls')).toBeTruthy();
     const tabs = screen.getAllByRole('button').filter(b => {
       const label = b.props.accessibilityLabel as string | undefined;
@@ -18,9 +18,9 @@ describe('App shell', () => {
   });
 
   it('switches tabs', async () => {
-    render(<App client={createMockClient('healthy', 0)} />);
+    await render(<App client={createMockClient('healthy', 0)} />);
     await screen.findByText('Answering your calls');
-    fireEvent.press(screen.getAllByText('Calls')[0]);
+    await fireEvent.press(screen.getAllByText('Calls')[0]);
     expect(await screen.findByText('Calls is not built yet.')).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -26,7 +26,7 @@ type Props = {
  */
 export function StateLine({kind, text, onPress}: Props) {
   const {colors, metrics} = useTheme();
-  const pulse = useRef(new Animated.Value(1)).current;
+  const [pulse] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (kind !== 'checking') {

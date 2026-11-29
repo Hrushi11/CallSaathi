@@ -3,17 +3,16 @@ import {useApi} from '../../api/ApiProvider';
 import {HomeData} from '../../api/types';
 
 export type HomeState =
-  | {phase: 'loading'}
-  | {phase: 'error'}
-  | {phase: 'ready'; data: HomeData};
+  {phase: 'loading'} | {phase: 'error'} | {phase: 'ready'; data: HomeData};
 
 export function useHome() {
   const api = useApi();
   const [state, setState] = useState<HomeState>({phase: 'loading'});
 
-  const load = useCallback(() => {
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
     let cancelled = false;
-    setState({phase: 'loading'});
     api
       .getHome()
       .then(data => {
@@ -29,9 +28,12 @@ export function useHome() {
     return () => {
       cancelled = true;
     };
-  }, [api]);
+  }, [api, attempt]);
 
-  useEffect(() => load(), [load]);
+  const reload = useCallback(() => {
+    setState({phase: 'loading'});
+    setAttempt(n => n + 1);
+  }, []);
 
   const play = useCallback(
     (id: string) => {
@@ -54,5 +56,5 @@ export function useHome() {
     [api],
   );
 
-  return {state, reload: load, play};
+  return {state, reload, play};
 }

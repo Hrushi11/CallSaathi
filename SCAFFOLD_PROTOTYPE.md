@@ -50,7 +50,7 @@ Stretch, last: an urgent caller is put through to the user's real mobile (TECH_S
 | Key management | None | AWS KMS, per-user keys |
 | Local run | `make dev` runs the binary. **No Docker** | Docker Compose, 18 containers |
 | Telephony | Twilio number + Media Streams, per SCAFFOLD.md Appendix A | Licensed Indian provider |
-| Client | React Native, **JS screens only**, no Kotlin modules | RN + 5 Kotlin native modules |
+| Client | **Expo SDK 58** (React Native 0.88), JS screens only, run in Expo Go (ADR-009) | RN 0.76 + 5 Kotlin native modules |
 | App auth | One static token in `.env` | OTP, device-bound tokens, PIN |
 | CI | One GitHub Actions workflow: Go vet + test, RN lint + typecheck + test | Three gated workflows |
 
@@ -61,11 +61,11 @@ Kept from SCAFFOLD.md unchanged: Go for the call path (ADR-008), React Native + 
 | Where | Needed | Note |
 | --- | --- | --- |
 | Go | A WebSocket library, a pure-Go SQLite driver | Versions pinned when resolved with `go mod tidy`. ASR, TTS and LLM are called over plain HTTP/WebSocket, so no vendor SDK is imported |
-| Mobile | The pins in SCAFFOLD.md §4.1, plus one audio-playback library | The playback library is new and needs your OK when we reach the app |
+| Mobile | Versions chosen by Expo SDK 58, not the pins in SCAFFOLD.md §4.1. Plus one audio-playback library | The playback library is new and needs your OK |
 
 ### To install on this machine
 
-Go (`brew install go`), `ngrok`, and for the app only: a JDK and the Android SDK. Docker is not needed.
+Go (`brew install go`) and `ngrok`. The app needs only Node and Expo Go on a phone; a JDK and the Android SDK are needed later for the native Android parts. Docker is not needed.
 
 ---
 

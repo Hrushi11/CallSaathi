@@ -37,15 +37,25 @@ function show(
 
 describe('HomeScreen', () => {
   it('shows a skeleton and a checking state line while loading', async () => {
-    show('healthy');
+    const good = createMockClient('healthy', 0);
+    let release: () => void = () => {};
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const client: ApiClient = {
+      getHome: () => gate.then(() => good.getHome()),
+      markDigestPlayed: good.markDigestPlayed,
+    };
+    await show('healthy', {client});
     expect(screen.getByTestId('skeleton')).toBeTruthy();
     expect(screen.getByText('Checking…')).toBeTruthy();
+    release();
     expect(await screen.findByText('Answering your calls')).toBeTruthy();
     expect(screen.queryByTestId('skeleton')).toBeNull();
   });
 
   it('healthy: state line, digest text, duration and microphone (P-14)', async () => {
-    show('healthy');
+    await show('healthy');
     expect(await screen.findByText('Answering your calls')).toBeTruthy();
     expect(screen.getByText('1:00 pm')).toBeTruthy();
     expect(screen.getByText('Three calls.')).toBeTruthy();
@@ -60,38 +70,38 @@ describe('HomeScreen', () => {
   it('healthy: playing a digest removes its unplayed accent edge', async () => {
     const client = createMockClient('healthy', 0);
     const spy = jest.spyOn(client, 'markDigestPlayed');
-    show('healthy', {client});
+    await show('healthy', {client});
     const card = await screen.findByTestId('digest-d3');
     const edge = () =>
       JSON.stringify(screen.getByTestId('digest-d3').props.style);
     expect(JSON.stringify(card.props.style)).toContain('"borderLeftWidth":3');
-    fireEvent.press(screen.getByLabelText('Play, 0:27'));
+    await fireEvent.press(screen.getByLabelText('Play, 0:27'));
     await waitFor(() => expect(edge()).not.toContain('borderLeftWidth'));
     expect(spy).toHaveBeenCalledWith('d3');
   });
 
   it('healthy: "Earlier today" discloses the previous two digests', async () => {
-    show('healthy');
+    await show('healthy');
     const row = await screen.findByText('Earlier today');
     expect(screen.queryByTestId('digest-d2')).toBeNull();
-    fireEvent.press(row);
+    await fireEvent.press(row);
     expect(screen.getByTestId('digest-d2')).toBeTruthy();
     expect(screen.getByTestId('digest-d1')).toBeTruthy();
   });
 
   it('first run: quiet empty line, same microphone, demo call (P-15)', async () => {
     const a = actions();
-    show('firstRun', {a});
+    await show('firstRun', {a});
     expect(await screen.findByText('Nothing yet today.')).toBeTruthy();
     expect(screen.getByText('I’ll tell you when someone calls.')).toBeTruthy();
     expect(screen.getByTestId('mic-button')).toBeTruthy();
-    fireEvent.press(screen.getByText('Try the demo call'));
+    await fireEvent.press(screen.getByText('Try the demo call'));
     expect(a.onDemoCall).toHaveBeenCalledTimes(1);
   });
 
   it('broken forwarding: repair card above the digest, one tap to fix (P-16)', async () => {
     const a = actions();
-    show('brokenForwarding', {a});
+    await show('brokenForwarding', {a});
     expect(await screen.findByText('Not answering — tap to fix')).toBeTruthy();
     expect(
       screen.getByText('Your new SIM turned off call forwarding.'),
@@ -99,8 +109,8 @@ describe('HomeScreen', () => {
     expect(
       screen.getByText('Strangers are reaching you directly since 9:12 am.'),
     ).toBeTruthy();
-    fireEvent.press(screen.getByText('Turn it back on'));
-    fireEvent.press(screen.getByTestId('state-line'));
+    await fireEvent.press(screen.getByText('Turn it back on'));
+    await fireEvent.press(screen.getByTestId('state-line'));
     expect(a.onRepairForwarding).toHaveBeenCalledTimes(2);
 
     const json = JSON.stringify(screen.toJSON());
@@ -111,7 +121,7 @@ describe('HomeScreen', () => {
 
   it('payment lapse: says what still works and offers Renew (P-16)', async () => {
     const a = actions();
-    show('paymentLapsed', {a});
+    await show('paymentLapsed', {a});
     expect(
       await screen.findByText('Not answering — payment needed'),
     ).toBeTruthy();
@@ -119,12 +129,12 @@ describe('HomeScreen', () => {
     expect(
       screen.getByText('You can still talk to me and read old messages.'),
     ).toBeTruthy();
-    fireEvent.press(screen.getByText('Renew'));
+    await fireEvent.press(screen.getByText('Renew'));
     expect(a.onRenew).toHaveBeenCalledTimes(1);
   });
 
   it('offline: strip under the state line, cached digest still readable (P-17)', async () => {
-    show('offline');
+    await show('offline');
     expect(
       await screen.findByText('No connection — I’ll text you anything urgent'),
     ).toBeTruthy();
@@ -133,7 +143,7 @@ describe('HomeScreen', () => {
   });
 
   it('outage: attention state line, voicemail strip, last-updated chip (P-17)', async () => {
-    show('outage');
+    await show('outage');
     expect(await screen.findByText('Saathi is having trouble')).toBeTruthy();
     expect(
       screen.getByText(
@@ -150,15 +160,15 @@ describe('HomeScreen', () => {
       getHome: () => (fail ? Promise.reject(new Error('x')) : good.getHome()),
       markDigestPlayed: good.markDigestPlayed,
     };
-    show('healthy', {client});
+    await show('healthy', {client});
     expect(await screen.findByText('I couldn’t load this.')).toBeTruthy();
     fail = false;
-    fireEvent.press(screen.getByText('Try again'));
+    await fireEvent.press(screen.getByText('Try again'));
     expect(await screen.findByText('Answering your calls')).toBeTruthy();
   });
 
   it('dark theme: sunken player takes a hairline border', async () => {
-    show('healthy', {scheme: 'dark'});
+    await show('healthy', {scheme: 'dark'});
     await screen.findByText('Three calls.');
     const player = screen.getByLabelText('Play, 0:27');
     expect(JSON.stringify(player.props.style)).toContain('"borderWidth":1');

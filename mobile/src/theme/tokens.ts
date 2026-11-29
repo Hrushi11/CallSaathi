@@ -68,13 +68,7 @@ export const palettes: Record<ColorScheme, Palette> = {
 export const scrim = 'rgba(0,0,0,0.4)';
 
 export type TypeVariant =
-  | 'display'
-  | 'title'
-  | 'headline'
-  | 'bodyLarge'
-  | 'body'
-  | 'label'
-  | 'caption';
+  'display' | 'title' | 'headline' | 'bodyLarge' | 'body' | 'label' | 'caption';
 
 export type TypeStyle = {
   fontSize: number;

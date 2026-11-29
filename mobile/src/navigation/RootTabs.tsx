@@ -28,14 +28,16 @@ const RulesTab = () => <NotBuilt name={strings.tabs.rules} />;
 const YouTab = () => <NotBuilt name={strings.tabs.you} />;
 const HomeTab = () => <HomeScreen />;
 
-const tabIcon =
-  (name: IconName) =>
-  ({focused}: {focused: boolean}) => (
+function tabIcon(name: IconName) {
+  const TabIcon = ({focused}: {focused: boolean}) => (
     <Icon name={name} color={focused ? 'accent' : 'inkMuted'} />
   );
+  TabIcon.displayName = `TabIcon(${name})`;
+  return TabIcon;
+}
 
 /** Exactly four tabs, icon plus label, always. Never a fifth (DESIGN_SPEC Navigation). */
-export function RootTabs() {
+export function RootTabs({onHomeLongPress}: {onHomeLongPress?: () => void}) {
   const {colors} = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -60,6 +62,9 @@ export function RootTabs() {
         name="Home"
         component={HomeTab}
         options={{tabBarLabel: strings.tabs.home}}
+        listeners={
+          onHomeLongPress ? {tabLongPress: onHomeLongPress} : undefined
+        }
       />
       <Tab.Screen
         name="Calls"

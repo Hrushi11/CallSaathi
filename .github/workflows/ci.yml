@@ -18,7 +18,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
-      - run: npx eslint .
+      - run: npx expo lint
       - run: npx prettier --check .
       - run: npx tsc --noEmit
       - run: npx jest
