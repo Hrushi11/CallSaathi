@@ -1,0 +1,82 @@
+# CallSaathi Build Plan
+
+29 November 2026 · Neevesh Jain
+
+How the prototype in [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) gets built, in parts. The React Native UI comes first, against mock data. The backend follows. Each part ends with lint, type checks and tests passing, and waits for a go-ahead before the next starts.
+
+## Ground rules
+
+- **Specs decide.** PRODUCT_SPEC, TECH_SPEC, UX_SPEC, DESIGN_SPEC and ADR are the source of truth. Copy on screens is verbatim from DESIGN_SPEC.
+- **Text beats render.** Where a PNG in `designs/` disagrees with the DESIGN_SPEC prompt it was generated from, the prompt wins. The PNGs are the visual reference for spacing and feel.
+- **UI runs on mock data.** Screens read through `mobile/src/api/types.ts`. `mock.ts` serves fixtures now; a REST client replaces it in part B-6 with no screen changes.
+- **Every screen draws its states:** loading, empty, error, offline and degraded where they apply, in light and dark.
+- **AI is someone else's part.** Hrushikesh owns speech recognition, synthesis, the dialogue model and the scam classifier. This plan builds the interfaces and fakes around them, not the models.
+
+## Status
+
+| Part | Scope | Status |
+| --- | --- | --- |
+| UI-1 | App scaffold, theme, tab shell, Home | **Built** |
+| UI-2 | Calls | Next |
+| UI-3 to UI-9 | Remaining screens | Planned |
+| B-0 to B-6 | Backend | Planned |
+
+## Part A · React Native UI
+
+All 60 screens in `designs/`, grouped so each part is a usable piece of the app.
+
+| Part | Screens | Design prompts | Stories it covers | Depends on |
+| --- | --- | --- | --- | --- |
+| **UI-1** | Scaffold, tokens, shared components, four-tab shell, Home: default, first run, broken forwarding, payment lapse, offline, outage | P-14 to P-17 | US-REC-1, US-REC-2, US-REC-5, US-REC-11, US-SUM-1, US-SUM-2, US-SUM-10, US-SUM-14, US-ACC-4 | — |
+| **UI-2** | Calls list and empty states, call detail (message, scam, cross-language), correction sheet, undo bar | P-20 to P-25 | US-SCR-5, US-SCR-9, US-SCR-16, US-MSG-2, US-MSG-4, US-MSG-5, US-MSG-8, US-SCM-3, US-SCM-10, US-REC-9 | UI-1 |
+| **UI-3** | Rules list and empty state, You hub, People, Blocked, What Saathi knows, context suggestion cards | P-26 to P-31, P-53 | US-SET-6, US-SET-7, US-SET-12, US-PRI-1, US-PRI-2, US-REL-4, US-CTX-1 to US-CTX-3, US-CTX-8 | UI-1 |
+| **UI-4** | Voice overlay, guardian Home card, Do Not Disturb sheet and active state, put-through screen | P-18, P-19, P-32, P-34 | US-SET-3, US-REL-6, US-DND-1 to US-DND-3, US-DND-8, US-FAM-8 | UI-1 |
+| **UI-5** | Onboarding: promise, number and OTP, language, consent, permissions, denial, SIM picker, forwarding, test call, voice setup, read-back, name, demo call | P-01 to P-13 | US-ONB-1 to US-ONB-14, US-PRV-1, US-PRV-2 | UI-4 (voice overlay) |
+| **UI-6** | Tasks list, task confirmation, booking approval, outbound booking, reminders | P-35 to P-39 | US-RTY-1, US-RTY-3, US-RTY-9, US-APT-4, US-APT-7, US-APT-9, US-TSK-2, US-TSK-3 | UI-3 |
+| **UI-7** | Family: empty and invite, setup mirror, dashboard, guardian scam alert, daily summary, remote edit and ended | P-40 to P-45 | US-FAM-1 to US-FAM-11, US-SEN-4, US-SEN-5 | UI-3 |
+| **UI-8** | Senior scale: consent, home, who called, quiet and call family, scam alert, announce a caller, notice card | P-46 to P-52 | US-SEN-3, US-SEN-7, US-SEN-9 to US-SEN-13, US-SCM-17 | UI-1 |
+| **UI-9** | Settings: languages and voice, privacy and recordings, forwarding and rhythm, plan, export and delete | P-54 to P-58 | US-LNG-3, US-LNG-8, US-PRV-3 to US-PRV-7, US-SUM-13, US-ACC-5, US-ACC-6 | UI-3 |
+| **UI-10** | System surfaces: quick-settings tile, widget, four notification channels | P-33, P-59 | US-DND-1, US-DND-10, US-SUM-4, US-SUM-5 | Kotlin native code; after B-6 |
+
+P-60 (SMS) has no app screen. It is message text sent by the backend.
+
+Files each part touches: `mobile/src/screens/<group>/`, new shared pieces in `mobile/src/components/`, fixtures and types in `mobile/src/api/`, copy in `mobile/src/strings.ts`, tests in `mobile/__tests__/`.
+
+### What UI-first leaves as stubs
+
+These need native code or a backend and are wired in the part named:
+
+| Stub | Wired in |
+| --- | --- |
+| Audio playback (digests, recordings) | Needs a playback library; your approval, then UI-2 |
+| Microphone capture and live transcript | AI part |
+| Permission dialogs, screening role, forwarding codes, test call | Kotlin modules, after B-6 |
+| Payment sheet | Out of prototype scope |
+| Real data | B-6 |
+
+## Part B · Backend
+
+The single Go binary from SCAFFOLD_PROTOTYPE.md §3. Twilio number: **+1 737 221 2163**. Credentials go in `.env`, never in the repo.
+
+| Part | Scope | Spec | You can then |
+| --- | --- | --- | --- |
+| **B-0** | Go scaffold: layout, `go.mod`, lint, tests, `.env.example`, `make dev`, CI job | SCAFFOLD_PROTOTYPE §2, §3 | Run the binary and hit `/healthz` |
+| **B-1** | Store: SQLite migrations for the eight entities, seed file, data access with tests | TECH_SPEC §13 | Seed the one demo user |
+| **B-2** | Policy: `Evaluate` and `Authorize` as pure functions, full decision-order tests | TECH_SPEC §11, ADR-003 | Trust every outcome to a tested rule |
+| **B-3** | Telephony: Twilio voice webhook, media stream, μ-law transcoding, fallback greeting and voicemail | TECH_SPEC §7.4, SCAFFOLD Appendix A | Dial the number and hear a recorded greeting |
+| **B-4** | AI skeleton: `speech`, `dialogue` and `guard` interfaces with scripted fakes. No vendor code | TECH_SPEC §9, §10, §12 | Hand Hrushikesh three interfaces to implement |
+| **B-5** | Orchestrator: per-call state machine, turn loop, limits, outcomes written to the store. Runs end to end on the fakes | TECH_SPEC §6 | Simulate a full call in a test |
+| **B-6** | REST API and digest text; app switched from mock to real client | TECH_SPEC §14.1 | See real calls in the app |
+| **B-7** | Stretch: put-through to the user's mobile | TECH_SPEC §6.5 | Say "it's urgent" and get connected |
+
+A real spoken conversation needs Hrushikesh's implementations behind the B-4 interfaces. Until then B-5 is proven by tests on the fakes, and a live call reaches the greeting and voicemail only.
+
+## Open decisions
+
+| # | Decision | Needed by |
+| --- | --- | --- |
+| 1 | Approve `react-native-svg` for icons. Icons are currently drawn from plain Views in one file, `mobile/src/components/Icon.tsx`, and look rough | UI-2 |
+| 2 | Approve an audio-playback library | UI-2 |
+| 3 | Bundle the Inter and Noto Sans font files. The app uses the system font until then | UI-2 |
+| 4 | Confirm "text beats render" above. Several PNGs (P-15, P-16, P-17) show a "CallSaathi" title and a call-statistics card that the DESIGN_SPEC prompts explicitly exclude | UI-2 |
+| 5 | The six spec departures in SCAFFOLD_PROTOTYPE.md §7 | B-0 |

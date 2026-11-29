@@ -1,0 +1,44 @@
+# CallSaathi
+
+A voice agent that answers your phone when you can't. It asks the caller what they want in their language, then puts the call through, takes a message, declines it, offers a callback, or ends it as a scam.
+
+This repository is a single-user prototype. Start with these documents:
+
+| Document | What it covers |
+| --- | --- |
+| [PRODUCT_SPEC.md](./PRODUCT_SPEC.md) | What the product does and why |
+| [UX_SPEC.md](./UX_SPEC.md) | The 229 user stories |
+| [DESIGN_SPEC.md](./DESIGN_SPEC.md) | Tokens, components and the 60 screens; renders are in `designs/` |
+| [TECH_SPEC.md](./TECH_SPEC.md), [ADR.md](./ADR.md) | Architecture and the decisions behind it |
+| [SCAFFOLD_PROTOTYPE.md](./SCAFFOLD_PROTOTYPE.md) | The cut-down stack for the prototype |
+| [BUILD_PLAN.md](./BUILD_PLAN.md) | The parts, their order and their status |
+
+## What is built
+
+- **Mobile app shell and Home** (`mobile/`): design tokens in light and dark, the four-tab shell, and Home in all its states. It runs on mock data. Calls, Rules and You are placeholders.
+- **Backend:** not started.
+
+## Mobile app
+
+Requirements: Node 18 or later. To run on a device you also need JDK 17 and the Android SDK.
+
+```sh
+make mobile-install   # install dependencies
+make mobile-check     # lint, format check, type check, tests
+make mobile-android   # build and run on a connected device or emulator
+```
+
+In a debug build, open the React Native dev menu and choose **CallSaathi: next demo state** to step through the Home states: healthy, first run, broken forwarding, payment lapse, offline, outage, load error.
+
+| Path | Contents |
+| --- | --- |
+| `mobile/src/theme/` | Tokens copied exactly from DESIGN_SPEC, and the theme provider. Senior mode is the `senior` scale |
+| `mobile/src/components/` | Shared components: `StateLine`, `MicButton`, `DigestCard`, and others |
+| `mobile/src/screens/` | Screens, grouped by flow |
+| `mobile/src/api/` | The data shapes the app reads, and the mock client |
+| `mobile/src/strings.ts` | All user-facing copy |
+| `mobile/__tests__/` | Jest tests |
+
+## Secrets
+
+Credentials live in `.env`, which is git-ignored. Nothing secret is committed.
