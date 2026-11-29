@@ -35,8 +35,12 @@ import {sampleNotifications} from './notifications/content';
 import {setupNotifications, showNotification} from './notifications/system';
 import {ThemeProvider, useTheme} from './theme/ThemeProvider';
 
-/** 'live' is the real backend; every other name is a mock demo state. */
-type Source = 'live' | Scenario;
+/**
+ * 'live' is the real backend and 'liveSetup' is setup on the real backend
+ * (the forwarding steps that really dial); every other name is a mock demo
+ * state.
+ */
+type Source = 'live' | 'liveSetup' | Scenario;
 type DevMenu = {
   scenario: Source;
   pick: (s: Source) => void;
@@ -130,25 +134,26 @@ function Shell({dev, onboarding, senior}: ShellProps) {
                 </Pressable>
               ))
             : null}
-          {(dev.live ? (['live', ...scenarios] as Source[]) : scenarios).map(
-            s => (
-              <Pressable
-                key={s}
-                testID={`dev-${s}`}
-                accessibilityRole="button"
-                onPress={() => {
-                  setMenuOpen(false);
-                  dev.pick(s);
-                }}
-                style={{minHeight: 44, justifyContent: 'center'}}>
-                <Text
-                  variant="bodyLarge"
-                  color={s === dev.scenario ? 'accent' : 'ink'}>
-                  {s}
-                </Text>
-              </Pressable>
-            ),
-          )}
+          {(dev.live
+            ? (['live', 'liveSetup', ...scenarios] as Source[])
+            : scenarios
+          ).map(s => (
+            <Pressable
+              key={s}
+              testID={`dev-${s}`}
+              accessibilityRole="button"
+              onPress={() => {
+                setMenuOpen(false);
+                dev.pick(s);
+              }}
+              style={{minHeight: 44, justifyContent: 'center'}}>
+              <Text
+                variant="bodyLarge"
+                color={s === dev.scenario ? 'accent' : 'ink'}>
+                {s}
+              </Text>
+            </Pressable>
+          ))}
         </Sheet>
       ) : null}
     </NavigationContainer>
@@ -182,13 +187,19 @@ export default function App({client, onboarding, senior}: Props) {
     if (client) {
       return client;
     }
-    if (scenario === 'live' && rest) {
+    if ((scenario === 'live' || scenario === 'liveSetup') && rest) {
       return createRestClient({
         ...rest,
-        fallback: createMockClient('firstRun'),
+        // Setup on real data opens at the forwarding step, the part that
+        // needs a real phone; the steps before it are the same as the demo.
+        fallback: createMockClient(
+          scenario === 'liveSetup' ? 'onboardingResume' : 'firstRun',
+        ),
       });
     }
-    return createMockClient(scenario === 'live' ? 'healthy' : scenario);
+    return createMockClient(
+      scenario === 'live' || scenario === 'liveSetup' ? 'healthy' : scenario,
+    );
   }, [client, rest, scenario]);
 
   // Deleting the account returns to setup. Only the demo can show that yet.
@@ -218,9 +229,11 @@ export default function App({client, onboarding, senior}: Props) {
                 dev={dev}
                 senior={seniorMode}
                 onboarding={
-                  !client && isOnboarding(scenario)
-                    ? {onDone: () => setScenario('firstRun')}
-                    : onboarding
+                  !client && scenario === 'liveSetup'
+                    ? {onDone: () => setScenario('live')}
+                    : !client && isOnboarding(scenario)
+                      ? {onDone: () => setScenario('firstRun')}
+                      : onboarding
                 }
               />
             </AudioProvider>
