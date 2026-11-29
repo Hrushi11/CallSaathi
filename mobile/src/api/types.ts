@@ -20,6 +20,8 @@ export type Digest = {
   played: boolean;
   /** quiet: prepared when Do Not Disturb ended (DND-9). */
   badge?: 'quiet' | 'held' | 'on_demand';
+  /** The digest spoken aloud, where speech is available. */
+  audio?: AudioRef;
 };
 
 export type HomeData = {

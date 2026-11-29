@@ -1,3 +1,5 @@
+import {createMicRecorder, Recorder} from '../lib/recorder';
+import {createLiveVoiceSession, VoiceReply} from './liveVoice';
 import {
   ApiClient,
   BlockedNumber,
@@ -5,10 +7,12 @@ import {
   CallSummary,
   ForwardCondition,
   HomeData,
+  KnowledgeData,
   OnboardingApi,
   Outcome,
   PeopleData,
   PutThrough,
+  Reminder,
   Rule,
   RuleReceipt,
   Settings,
@@ -30,7 +34,35 @@ export type RestConfig = {
   fetchImpl?: typeof fetch;
   /** How long to wait for the user's test call, and how often to look. */
   testCall?: {timeoutMs: number; everyMs: number};
+  /** The microphone; replaced in tests. */
+  recorder?: () => Recorder;
+  /** Plays speech from an address; returns a function that stops it. */
+  play?: (source: {uri: string; headers: Record<string, string>}) => () => void;
 };
+
+/** Plays through expo-audio, loaded lazily so tests and web still start. */
+type ExpoAudio = typeof import('expo-audio');
+function playWithExpo(source: {
+  uri: string;
+  headers: Record<string, string>;
+}): () => void {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy on purpose
+    const audio = require('expo-audio') as ExpoAudio;
+    const player = audio.createAudioPlayer(source);
+    player.play();
+    return () => {
+      try {
+        player.pause();
+        player.remove();
+      } catch {
+        // Already released.
+      }
+    };
+  } catch {
+    return () => {};
+  }
+}
 
 /** The three standard codes that switch conditional forwarding on. */
 export function forwardingCode(
@@ -82,6 +114,8 @@ export function createRestClient({
   agentNumber,
   fetchImpl = fetch,
   testCall = {timeoutMs: 120000, everyMs: 2000},
+  recorder = createMicRecorder,
+  play = playWithExpo,
 }: RestConfig): ApiClient {
   const root = baseUrl.replace(/\/+$/, '');
   // Which digests have been played is remembered for this run of the app.
@@ -107,6 +141,27 @@ export function createRestClient({
   }
 
   const id = encodeURIComponent;
+  const auth = {Authorization: `Bearer ${token}`};
+
+  /** Sends a recording to be turned into text. The server keeps none of it. */
+  async function transcribe(uri: string): Promise<string> {
+    const form = new FormData();
+    // React Native's FormData takes a file as its address, name and type.
+    form.append('audio', {
+      uri,
+      name: 'say.m4a',
+      type: 'audio/m4a',
+    } as unknown as Blob);
+    const res = await fetchImpl(root + '/v1/voice/transcribe', {
+      method: 'POST',
+      headers: auth,
+      body: form,
+    });
+    if (!res.ok) {
+      throw new Error(`transcribe failed with ${res.status}`);
+    }
+    return ((await res.json()) as {text: string}).text;
+  }
 
   // A recording is fetched with the app's token, so it is handed to the
   // player as an address plus the header, never as a bare link.
@@ -116,7 +171,7 @@ export function createRestClient({
           ...call,
           audio: {
             uri: root + call.audio,
-            headers: {Authorization: `Bearer ${token}`},
+            headers: auth,
           },
         }
       : call;
@@ -194,9 +249,13 @@ export function createRestClient({
       const home = await request<HomeData>('GET', '/v1/home');
       return {
         ...home,
-        digests: home.digests.map(d =>
-          played.has(d.id) ? {...d, played: true} : d,
-        ),
+        digests: home.digests.map(d => ({
+          ...d,
+          played: d.played || played.has(d.id),
+          ...(typeof d.audio === 'string'
+            ? {audio: {uri: root + d.audio, headers: auth}}
+            : {}),
+        })),
       };
     },
     async markDigestPlayed(digestId) {
@@ -280,5 +339,55 @@ export function createRestClient({
     // An app cannot dial the operator's code by itself: the user does.
     deactivateForwarding: async () => false,
     deleteAccount: () => request<void>('DELETE', '/v1/account'),
+
+    // Speaking to Saathi: record, recognise, understand, read back, and
+    // apply only on a yes. The server checks every proposed change.
+    openVoiceSession: () =>
+      createLiveVoiceSession({
+        recorder: recorder(),
+        backend: {
+          transcribe,
+          interpret: text =>
+            request<VoiceReply>('POST', '/v1/voice/interpret', {text}),
+          choose: (proposalId, optionId) =>
+            request<VoiceReply>('POST', '/v1/voice/choose', {
+              id: proposalId,
+              optionId,
+            }),
+          confirm: async proposalId =>
+            (
+              await request<{said: string}>('POST', '/v1/voice/confirm', {
+                id: proposalId,
+              })
+            ).said,
+          speak: text =>
+            play({
+              uri: `${root}/v1/voice/speak?text=${id(text)}`,
+              headers: auth,
+            }),
+        },
+      }),
+
+    getKnowledge: () => request<KnowledgeData>('GET', '/v1/knowledge'),
+    deleteFact: factId => request<void>('DELETE', `/v1/facts/${id(factId)}`),
+    restoreFact: () =>
+      Promise.reject(new Error('a forgotten fact cannot be restored')),
+    answerReminder: (reminderId, save) =>
+      request<void>('PATCH', `/v1/reminders/${id(reminderId)}`, {
+        action: save ? 'save' : 'dismiss',
+      }),
+    getReminders: () => request<Reminder[]>('GET', '/v1/reminders'),
+    snoozeReminder: reminderId =>
+      request<void>('PATCH', `/v1/reminders/${id(reminderId)}`, {
+        action: 'later',
+      }),
+    completeReminder: reminderId =>
+      request<void>('PATCH', `/v1/reminders/${id(reminderId)}`, {
+        action: 'done',
+      }),
+    restoreReminder: reminderId =>
+      request<void>('PATCH', `/v1/reminders/${id(reminderId)}`, {
+        action: 'restore',
+      }),
   };
 }

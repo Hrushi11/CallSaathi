@@ -284,6 +284,9 @@ export const strings = {
     // Not in the specs: the overlay needs a way out on phones with no back key.
     close: 'Close',
     tryAgain: 'Say it again',
+    // Not in the specs: the overlay's way to type the same sentence.
+    typeInstead: 'Type instead',
+    typeHere: 'Type what you’d say',
   },
   quiet: {
     title: 'How long should I keep it quiet?',

@@ -135,7 +135,7 @@ describe('REST client', () => {
   it('leaves what the backend does not have yet to the fallback', async () => {
     const {api, calls} = client({});
     expect((await api.getTasks()).tasks).toEqual([]);
-    expect((await api.getKnowledge()).facts).toEqual([]);
+    expect((await api.getFamily()).state).toBe('none');
     expect(calls).toHaveLength(0);
   });
 
@@ -301,6 +301,98 @@ describe('REST client', () => {
       `${base}/v1/recordings`,
       `${base}/v1/account`,
     ]);
+  });
+
+  it('reads what Saathi knows and reminders from the server', async () => {
+    const {api, calls} = client({
+      [`GET ${base}/v1/knowledge`]: {json: {facts: [], suggestions: []}},
+      [`GET ${base}/v1/reminders`]: {json: []},
+      [`DELETE ${base}/v1/facts/f1`]: {status: 204},
+      [`PATCH ${base}/v1/reminders/r1`]: {status: 204},
+    });
+    expect((await api.getKnowledge()).facts).toEqual([]);
+    expect(await api.getReminders()).toEqual([]);
+    await api.deleteFact('f1');
+    await api.answerReminder('r1', true);
+    await api.answerReminder('r1', false);
+    await api.snoozeReminder('r1');
+    await api.completeReminder('r1');
+    await api.restoreReminder('r1');
+    expect(calls.slice(3).map(c => c.body)).toEqual([
+      '{"action":"save"}',
+      '{"action":"dismiss"}',
+      '{"action":"later"}',
+      '{"action":"done"}',
+      '{"action":"restore"}',
+    ]);
+  });
+
+  it('hands the spoken digest to the player with the token', async () => {
+    const {api} = client({
+      [`GET ${base}/v1/home`]: {
+        json: {
+          status: {kind: 'answering'},
+          offline: false,
+          priorityNames: [],
+          digests: [
+            {
+              id: 'd1',
+              at: '2026-11-29T10:00:00Z',
+              lines: ['One call.'],
+              durationSec: 3,
+              played: false,
+              audio: '/v1/digest/audio',
+            },
+          ],
+        },
+      },
+    });
+    expect((await api.getHome()).digests[0].audio).toEqual({
+      uri: `${base}/v1/digest/audio`,
+      headers: {Authorization: 'Bearer app-secret'},
+    });
+  });
+
+  it('a typed sentence is understood, read back, and applied only on a yes', async () => {
+    const f = fakeFetch({
+      [`POST ${base}/v1/voice/interpret`]: {
+        json: {kind: 'confirm', id: 'p1', readBack: ['Amma will always ring.']},
+      },
+      [`POST ${base}/v1/voice/confirm`]: {json: {said: 'Done.'}},
+    });
+    const spoken: string[] = [];
+    const api = createRestClient({
+      baseUrl: base,
+      token: 'app-secret',
+      fallback: createMockClient('firstRun', 0),
+      fetchImpl: f.impl,
+      recorder: () => ({
+        start: async () => false,
+        stop: async () => null,
+        cancel: () => {},
+      }),
+      play: source => {
+        spoken.push(source.uri);
+        return () => {};
+      },
+    });
+    const session = api.openVoiceSession('home');
+    const phases: string[] = [];
+    session.subscribe(s => phases.push(s.phase));
+    session.sendText('always put Amma through');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(phases).toContain('confirming');
+    expect(f.calls.map(c => c.url)).toEqual([`${base}/v1/voice/interpret`]);
+    expect(spoken[0]).toBe(
+      `${base}/v1/voice/speak?text=Amma%20will%20always%20ring.`,
+    );
+    session.confirm(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(f.calls[1].body).toBe('{"id":"p1"}');
+    expect(phases).toContain('speaking');
+    session.close();
   });
 });
 

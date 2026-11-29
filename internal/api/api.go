@@ -86,6 +86,7 @@ func (a *API) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/voice/choose", app(a.choose))
 	mux.HandleFunc("POST /v1/voice/confirm", app(a.confirm))
 	mux.HandleFunc("POST /v1/voice/speak", app(a.speak))
+	mux.HandleFunc("GET /v1/voice/speak", app(a.speak))
 	mux.HandleFunc("GET /v1/digest/audio", app(a.digestAudio))
 	mux.HandleFunc("GET /v1/knowledge", app(a.knowledge))
 	mux.HandleFunc("DELETE /v1/facts/{id}", app(a.deleteFact))

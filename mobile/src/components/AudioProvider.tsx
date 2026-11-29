@@ -68,6 +68,11 @@ export function AudioProvider({children}: {children: React.ReactNode}) {
   );
 }
 
+/** Plays or pauses a recording by id, for callers that do not show progress. */
+export function useAudioToggle() {
+  return useContext(AudioContext).toggle;
+}
+
 /** Playback state for one recording, identified by `id`. */
 export function usePlayback(id: string, audio?: AudioRef) {
   const ctx = useContext(AudioContext);

@@ -145,10 +145,13 @@ func voiceOf(user store.User) string {
 
 // speak returns speech for a short text, in the user's chosen voice.
 func (a *API) speak(w http.ResponseWriter, r *http.Request) {
+	// The app's audio player can only GET, so the text may come either way.
 	var body struct {
 		Text string `json:"text"`
 	}
-	if !decode(w, r, &body) {
+	if r.Method == http.MethodGet {
+		body.Text = r.URL.Query().Get("text")
+	} else if !decode(w, r, &body) {
 		return
 	}
 	text := strings.TrimSpace(body.Text)

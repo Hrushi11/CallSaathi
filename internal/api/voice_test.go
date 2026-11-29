@@ -267,6 +267,9 @@ func TestSpeechUsesTheChosenVoice(t *testing.T) {
 		t.Errorf("spoken = %v", f.spoken)
 	}
 	h.must(http.StatusBadRequest, http.MethodPost, "/v1/voice/speak", map[string]any{"text": " "})
+	if rec, _ := h.do("app", http.MethodGet, "/v1/voice/speak?text=Amma+will+always+ring.", nil); rec.Code != http.StatusOK || f.spoken[2] != "man: Amma will always ring." {
+		t.Errorf("GET speak = %d %v", rec.Code, f.spoken)
+	}
 	_, start := h.do("agent", http.MethodPost, "/internal/calls", map[string]any{"from": "+919000000022"})
 	if start["voice"] != "man" {
 		t.Errorf("the agent's voice = %v, want man", start["voice"])

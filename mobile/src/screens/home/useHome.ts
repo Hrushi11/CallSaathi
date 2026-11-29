@@ -40,7 +40,7 @@ export function useHome(refreshToken = 0) {
 
   const play = useCallback(
     (id: string) => {
-      // Audio playback is not wired yet; playing marks the digest as heard.
+      // Playing marks the digest as heard; the screen plays the audio.
       setState(prev =>
         prev.phase === 'ready'
           ? {

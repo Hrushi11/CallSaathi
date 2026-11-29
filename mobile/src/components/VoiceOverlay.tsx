@@ -5,6 +5,7 @@ import {
   Modal,
   Pressable,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -303,6 +304,11 @@ export function VoiceOverlay({session, onClose}: Props) {
     transcript: '',
   });
 
+  // "Type instead": the same sentence, typed, for when speaking is not
+  // possible or the microphone was refused.
+  const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState('');
+
   useEffect(() => {
     if (!session) {
       return;
@@ -312,6 +318,10 @@ export function VoiceOverlay({session, onClose}: Props) {
         onClose();
       } else {
         setState(next);
+        if (next.phase !== 'listening') {
+          setTyping(false);
+          setTyped('');
+        }
       }
     });
   }, [session, onClose]);
@@ -328,16 +338,39 @@ export function VoiceOverlay({session, onClose}: Props) {
     case 'listening':
     case 'thinking': {
       const listening = state.phase === 'listening';
-      top = (
-        <Text
-          testID="voice-transcript"
-          variant="headline"
-          color={listening ? 'inkMuted' : 'ink'}
-          align="center"
-          numberOfLines={4}>
-          {state.transcript}
-        </Text>
-      );
+      top =
+        listening && typing ? (
+          <TextInput
+            testID="voice-type-input"
+            accessibilityLabel={strings.voice.typeHere}
+            placeholder={strings.voice.typeHere}
+            placeholderTextColor={colors.inkFaint}
+            value={typed}
+            onChangeText={setTyped}
+            autoFocus
+            multiline
+            blurOnSubmit
+            returnKeyType="send"
+            onSubmitEditing={() => session.sendText(typed)}
+            style={[
+              styles.typeInput,
+              {
+                color: colors.ink,
+                borderColor: colors.hairline,
+                backgroundColor: colors.surface,
+              },
+            ]}
+          />
+        ) : (
+          <Text
+            testID="voice-transcript"
+            variant="headline"
+            color={listening ? 'inkMuted' : 'ink'}
+            align="center"
+            numberOfLines={4}>
+            {state.transcript}
+          </Text>
+        );
       middle = (
         <VoiceOrb
           mode={state.phase}
@@ -346,9 +379,22 @@ export function VoiceOverlay({session, onClose}: Props) {
         />
       );
       bottom = listening ? (
-        <Text variant="label" color="inkMuted" align="center">
-          {strings.voice.tapToStop}
-        </Text>
+        <View>
+          <Text variant="label" color="inkMuted" align="center">
+            {strings.voice.tapToStop}
+          </Text>
+          {typing ? null : (
+            <Pressable
+              testID="voice-type"
+              accessibilityRole="button"
+              onPress={() => setTyping(true)}
+              style={styles.typeLink}>
+              <Text variant="body" color="accent" align="center">
+                {strings.voice.typeInstead}
+              </Text>
+            </Pressable>
+          )}
+        </View>
       ) : null;
       break;
     }
@@ -507,6 +553,16 @@ export function VoiceOverlay({session, onClose}: Props) {
 }
 
 const styles = StyleSheet.create({
+  typeInput: {
+    alignSelf: 'stretch',
+    minHeight: 96,
+    padding: 16,
+    borderWidth: 1,
+    borderRadius: 16,
+    fontSize: 18,
+    textAlignVertical: 'top',
+  },
+  typeLink: {minHeight: 44, justifyContent: 'center', marginTop: 8},
   root: {flex: 1},
   flex: {flex: 1},
   stretch: {alignSelf: 'stretch'},

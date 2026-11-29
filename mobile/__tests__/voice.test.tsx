@@ -12,6 +12,7 @@ import {VoiceSession, VoiceState} from '../src/api/types';
 import {VoiceOverlay} from '../src/components/VoiceOverlay';
 import {ThemeProvider} from '../src/theme/ThemeProvider';
 import {palettes} from '../src/theme/tokens';
+import {renderScreen} from '../test-utils/render';
 
 /** A session the test drives by hand. */
 function fakeSession() {
@@ -246,5 +247,33 @@ describe('scripted voice session', () => {
     session.confirm(true);
     await waitFor(() => expect(last(seen).phase).toBe('done'));
     expect(await api.getRules()).toHaveLength(3);
+  });
+});
+
+describe('VoiceOverlay: Type instead', () => {
+  it('sends the typed sentence through the same session', async () => {
+    const sendText = jest.fn();
+    const session: VoiceSession = {
+      subscribe(listener) {
+        listener({phase: 'listening', transcript: ''});
+        return () => {};
+      },
+      stopListening: jest.fn(),
+      confirm: jest.fn(),
+      retry: jest.fn(),
+      choose: jest.fn(),
+      sendText,
+      close: jest.fn(),
+    };
+    await renderScreen(
+      <VoiceOverlay session={session} onClose={jest.fn()} />,
+      createMockClient('healthy', 0),
+    );
+    expect(screen.queryByTestId('voice-type-input')).toBeNull();
+    await fireEvent.press(screen.getByTestId('voice-type'));
+    const input = screen.getByTestId('voice-type-input');
+    await fireEvent.changeText(input, 'No loan calls');
+    await fireEvent(input, 'submitEditing');
+    expect(sendText).toHaveBeenCalledWith('No loan calls');
   });
 });
