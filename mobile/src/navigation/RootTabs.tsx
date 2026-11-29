@@ -1,0 +1,81 @@
+import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
+import React from 'react';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {Icon, IconName} from '../components/Icon';
+import {HomeScreen} from '../screens/home/HomeScreen';
+import {NotBuilt} from '../screens/NotBuilt';
+import {strings} from '../strings';
+import {useTheme} from '../theme/ThemeProvider';
+
+export type RootTabParams = {
+  Home: undefined;
+  Calls: undefined;
+  Rules: undefined;
+  You: undefined;
+};
+
+const Tab = createBottomTabNavigator<RootTabParams>();
+
+const icons: Record<keyof RootTabParams, IconName> = {
+  Home: 'home',
+  Calls: 'phone',
+  Rules: 'rules',
+  You: 'person',
+};
+
+const CallsTab = () => <NotBuilt name={strings.tabs.calls} />;
+const RulesTab = () => <NotBuilt name={strings.tabs.rules} />;
+const YouTab = () => <NotBuilt name={strings.tabs.you} />;
+const HomeTab = () => <HomeScreen />;
+
+const tabIcon =
+  (name: IconName) =>
+  ({focused}: {focused: boolean}) => (
+    <Icon name={name} color={focused ? 'accent' : 'inkMuted'} />
+  );
+
+/** Exactly four tabs, icon plus label, always. Never a fifth (DESIGN_SPEC Navigation). */
+export function RootTabs() {
+  const {colors} = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Tab.Navigator
+      backBehavior="initialRoute"
+      screenOptions={({route}) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.inkMuted,
+        tabBarAllowFontScaling: true,
+        tabBarLabelStyle: {fontSize: 13, lineHeight: 18, fontWeight: '500'},
+        tabBarStyle: {
+          height: 56 + insets.bottom,
+          backgroundColor: colors.surface,
+          borderTopWidth: 1,
+          borderTopColor: colors.hairline,
+          elevation: 0,
+        },
+        tabBarIcon: tabIcon(icons[route.name]),
+      })}>
+      <Tab.Screen
+        name="Home"
+        component={HomeTab}
+        options={{tabBarLabel: strings.tabs.home}}
+      />
+      <Tab.Screen
+        name="Calls"
+        component={CallsTab}
+        options={{tabBarLabel: strings.tabs.calls}}
+      />
+      <Tab.Screen
+        name="Rules"
+        component={RulesTab}
+        options={{tabBarLabel: strings.tabs.rules}}
+      />
+      <Tab.Screen
+        name="You"
+        component={YouTab}
+        options={{tabBarLabel: strings.tabs.you}}
+      />
+    </Tab.Navigator>
+  );
+}

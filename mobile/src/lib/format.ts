@@ -1,0 +1,53 @@
+/** Time and date formatting used across the app: "1:00 pm", "3 March". */
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** "1:00 pm", "11:04 am". Local time. */
+export function formatTime(iso: string): string {
+  const d = new Date(iso);
+  const h = d.getHours();
+  const m = d.getMinutes();
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  const suffix = h < 12 ? 'am' : 'pm';
+  return `${hour12}:${m < 10 ? '0' : ''}${m} ${suffix}`;
+}
+
+/** "3 March". Local date. */
+export function formatDayMonth(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+/** "0:27", "1:12". */
+export function formatDuration(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds));
+  const sec = s % 60;
+  return `${Math.floor(s / 60)}:${sec < 10 ? '0' : ''}${sec}`;
+}
+
+/** WCAG relative-luminance contrast ratio between two #RRGGBB colours. */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const ch = [1, 3, 5].map(i => {
+      const v = parseInt(hex.slice(i, i + 2), 16);
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
