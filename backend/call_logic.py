@@ -24,6 +24,9 @@ CHUNK = 3200  # 200 ms of 8 kHz audio; Exotel wants multiples of 320 bytes
 MAX_CALL_SECONDS = 180  # no agent call lasts longer than three minutes
 HANGUP_GRACE_SECONDS = 8  # how long to wait for the last words to play
 
+# The user's choice of voice, as OpenAI Realtime names them.
+VOICES = {"woman": "marin", "man": "cedar"}
+
 CATEGORIES = [
     "family_friends", "work", "delivery", "institution", "sales",
     "recruiter", "robocall", "wrong_number", "unknown",
@@ -187,7 +190,8 @@ ACTION_GUIDE = {
 }
 
 
-def build_instructions(user_name: str, caller: dict | None) -> str:
+def build_instructions(user_name: str, caller: dict | None, now: str = "",
+                       expected: list | None = None) -> str:
     """The standing instructions for one call. The caller's own words never
     go in here: this is the only place the agent's permissions are set."""
     user = user_name or "the person you called"
@@ -197,6 +201,14 @@ def build_instructions(user_name: str, caller: dict | None) -> str:
         known = (
             f"\nThe number calling is saved as {caller.get('name')}{relation}. You may greet them "
             "by name. Do not tell them anything about how they are saved."
+        )
+    if now:
+        known += f"\nRight now it is {now}, in India."
+    waiting = [str(e).strip() for e in (expected or []) if str(e).strip()][:5]
+    if waiting:
+        known += (
+            f"\n{user} told you about calls they are waiting for: " + " | ".join(waiting) + ". If this "
+            "caller is one of them, say so in the gist. Never mention this to the caller."
         )
     return f"""You are {user}'s AI assistant, answering {user}'s phone because {user} cannot pick up right now.
 
@@ -285,6 +297,12 @@ TOOLS = [
                 "asked_for": {"type": "string",
                               "description": "For a suspected scam: what they asked for."},
                 "language": {"type": "string", "enum": ["hi", "hinglish", "en"]},
+                "follow_up": {"type": "string",
+                              "description": "Only if the caller asked the owner to do something: that "
+                                             "one thing, as a short reminder, e.g. 'Call Rahul back'."},
+                "follow_up_at": {"type": "string",
+                                 "description": "Only if the caller gave a day or time for it: that "
+                                                "moment as YYYY-MM-DDTHH:MM, India time."},
             },
             "required": ["category", "gist"],
         },
@@ -355,8 +373,11 @@ class CallSession:
     async def begin(self, from_number: str) -> None:
         """Looks the caller up, configures the model and makes it speak first."""
         ctx = await self._api(self.api.start_call, from_number)
-        caller, decision, bounced = None, None, False
+        caller, decision, bounced, now, expected = None, None, False, "", None
         if ctx:
+            now, expected = ctx.get("now") or "", ctx.get("expected")
+            # The voice the user chose in Settings.
+            self.voice = VOICES.get(ctx.get("voice"), self.voice)
             self.call_id = ctx.get("call_id")
             self.user_name = (ctx.get("user") or {}).get("name", "")
             caller, decision = ctx.get("caller"), ctx.get("decision")
@@ -381,7 +402,7 @@ class CallSession:
             "session": {
                 "type": "realtime",
                 "model": self.model,
-                "instructions": build_instructions(self.user_name, caller),
+                "instructions": build_instructions(self.user_name, caller, now, expected),
                 "output_modalities": ["audio"],
                 "audio": {
                     "input": {
@@ -527,7 +548,8 @@ class CallSession:
         if args.get("category") is not None:
             self.claim = clean_claim(args)
         report = dict(self.claim)
-        for key in ("gist", "caller_name", "message", "callback_number", "claimed", "asked_for", "language"):
+        for key in ("gist", "caller_name", "message", "callback_number", "claimed", "asked_for",
+                    "language", "follow_up", "follow_up_at"):
             value = args.get(key)
             if isinstance(value, str) and value.strip():
                 report[key] = value.strip()

@@ -408,6 +408,30 @@ class RecordingAndPutThroughTest(unittest.TestCase):
             self.assertEqual(list(Path(d).iterdir()), [])
         self.assertEqual(api.recordings, [])
 
+    def test_the_users_chosen_voice_and_the_time_reach_the_model(self):
+        api = FakeAPI(start={**START, "voice": "man", "now": "Sunday 29 November 2026, 19:30",
+                             "expected": ["You're expecting the plumber."]})
+        s, to_openai, _ = session(api)
+        run(s.begin("+919000000001"))
+        first = to_openai[0]["session"]
+        self.assertEqual(first["audio"]["output"]["voice"], "cedar")
+        self.assertIn("Sunday 29 November 2026, 19:30", first["instructions"])
+        self.assertIn("expecting the plumber", first["instructions"])
+        self.assertIn("Never mention this to the caller", first["instructions"])
+
+    def test_a_commitment_heard_on_the_call_is_passed_on(self):
+        api = FakeAPI(start=START)
+        s, _, _ = session(api)
+
+        async def go():
+            await s.begin("+919000000001")
+            await s.on_openai(tool_call("finish_call", {
+                "category": "work", "gist": "Wants the report", "follow_up": "Send Priya the report",
+                "follow_up_at": "2026-11-30T10:00"}))
+        run(go())
+        self.assertEqual(api.finishes[0]["follow_up"], "Send Priya the report")
+        self.assertEqual(api.finishes[0]["follow_up_at"], "2026-11-30T10:00")
+
     def test_a_put_through_says_one_line_and_ends_the_agents_part(self):
         api = FakeAPI(start=START, decision={"action": "attempt_put_through", "outcome": "put_through"})
         s, to_openai, _ = session(api)
